@@ -121,7 +121,7 @@ private struct TotalCard: View {
                         .tracking(1.2)
                         .foregroundStyle(Palette.textSecondary)
                     Text(DurationText.short(stats.total))
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .font(.system(size: 40, weight: .bold))
                         .monospacedDigit()
                 }
                 Spacer()
@@ -201,7 +201,6 @@ private struct PeriodBarsChart: View {
                                 .foregroundStyle(Palette.textSecondary)
                             Text(DurationText.short(selected.seconds))
                                 .font(.subheadline.weight(.bold))
-                                .fontDesign(.rounded)
                         }
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
@@ -327,7 +326,6 @@ private struct StreakCard: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(streaks.current == 1 ? "1-day streak" : "\(streaks.current)-day streak")
                     .font(.title3.weight(.bold))
-                    .fontDesign(.rounded)
                 Text("Best: \(streaks.best) \(streaks.best == 1 ? "day" : "days") · hit \(DurationText.short(goal)) a day to keep it going")
                     .font(.footnote)
                     .foregroundStyle(Palette.textSecondary)
@@ -382,7 +380,6 @@ private struct SubjectsCard: View {
                     VStack(spacing: 0) {
                         Text(DurationText.short(stats.total))
                             .font(.headline)
-                            .fontDesign(.rounded)
                         Text("total")
                             .font(.caption2)
                             .foregroundStyle(Palette.textSecondary)

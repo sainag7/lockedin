@@ -18,7 +18,7 @@ struct SessionDetailView: View {
                         .textCase(.uppercase)
                         .foregroundStyle(Palette.textSecondary)
                     Text(DurationText.clock(session.lockedSeconds))
-                        .font(.system(size: 52, weight: .bold, design: .rounded))
+                        .font(.system(size: 52, weight: .bold))
                         .monospacedDigit()
                     TimelineBar(
                         stretches: session.orderedSegments.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) },

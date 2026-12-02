@@ -127,7 +127,7 @@ struct OnboardingView: View {
             }
             VStack(spacing: 12) {
                 Text("LockedIn")
-                    .font(.system(size: 44, weight: .heavy, design: .rounded))
+                    .font(.system(size: 44, weight: .heavy))
                 Text("Put your phone down.\nWatch your focus add up.")
                     .font(.title3)
                     .foregroundStyle(Palette.textSecondary)
@@ -166,7 +166,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 28) {
             title("Set a daily goal", subtitle: "How long do you want to lock in each day? Hitting it builds your streak. You can change it anytime.")
             Text(DurationText.short(TimeInterval(goalMinutes * 60)))
-                .font(.system(size: 64, weight: .bold, design: .rounded))
+                .font(.system(size: 64, weight: .bold))
                 .foregroundStyle(Palette.accent)
                 .contentTransition(.numericText())
                 .frame(maxWidth: .infinity)
@@ -272,7 +272,6 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(text)
                 .font(.largeTitle.weight(.bold))
-                .fontDesign(.rounded)
             Text(subtitle)
                 .font(.body)
                 .foregroundStyle(Palette.textSecondary)

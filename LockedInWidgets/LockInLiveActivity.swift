@@ -22,7 +22,7 @@ struct LockInLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     SessionTimerText(state: state, isStale: context.isStale)
-                        .font(.system(size: 26, weight: .semibold, design: .rounded))
+                        .font(.system(size: 26, weight: .semibold))
                         .foregroundStyle(look.tint)
                         .frame(maxWidth: 120, alignment: .trailing)
                         .padding(.trailing, 6)
@@ -44,7 +44,7 @@ struct LockInLiveActivity: Widget {
                     .foregroundStyle(look.tint)
             } compactTrailing: {
                 SessionTimerText(state: state, isStale: context.isStale)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(look.tint)
                     .frame(maxWidth: 64)
             } minimal: {
@@ -86,7 +86,7 @@ private struct LockScreenView: View {
                 Spacer(minLength: 8)
 
                 SessionTimerText(state: state, isStale: isStale)
-                    .font(.system(size: 36, weight: .semibold, design: .rounded))
+                    .font(.system(size: 36, weight: .semibold))
                     .foregroundStyle(look.tint)
                     .frame(maxWidth: 160, alignment: .trailing)
                     .layoutPriority(1)

@@ -70,10 +70,9 @@ struct SummaryView: View {
 
             Text(title)
                 .font(.title2.weight(.bold))
-                .fontDesign(.rounded)
 
             Text(DurationText.clock(finished.lockedSeconds))
-                .font(.system(size: 64, weight: .bold, design: .rounded))
+                .font(.system(size: 64, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(saved ? .white : Palette.textSecondary)
 

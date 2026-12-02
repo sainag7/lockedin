@@ -102,7 +102,6 @@ private struct MonthHeader: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(month.formatted(.dateTime.month(.wide).year()))
                     .font(.title3.weight(.bold))
-                    .fontDesign(.rounded)
                 Text("\(DurationText.short(total)) locked in")
                     .font(.caption)
                     .foregroundStyle(Palette.textSecondary)
@@ -255,7 +254,6 @@ struct SessionRow: View {
             Spacer()
             Text(DurationText.short(session.lockedSeconds))
                 .font(.headline)
-                .fontDesign(.rounded)
                 .monospacedDigit()
         }
         .padding(.vertical, 2)

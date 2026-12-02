@@ -43,12 +43,11 @@ struct ProgressRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(Color.white.opacity(0.07), lineWidth: lineWidth)
+                .stroke(Palette.track, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: min(max(progress, 0), 1))
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .shadow(color: tint.opacity(0.45), radius: 10)
         }
         .animation(.spring(duration: 0.9), value: progress)
     }
@@ -57,29 +56,27 @@ struct ProgressRing: View {
 // MARK: - Buttons
 
 struct PrimaryButtonStyle: ButtonStyle {
-    var tint: Color = Palette.accent
+    var tint: Color = Palette.primary
+    var foreground: Color = Palette.onPrimary
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.title3.weight(.bold))
-            .fontDesign(.rounded)
-            .foregroundStyle(Palette.onAccent)
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(foreground)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .background(tint, in: Capsule())
-            .shadow(color: tint.opacity(configuration.isPressed ? 0.15 : 0.4), radius: 18, y: 6)
+            .background(tint.opacity(configuration.isPressed ? 0.85 : 1), in: Capsule())
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(duration: 0.25), value: configuration.isPressed)
     }
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
-    var tint: Color = .white
+    var tint: Color = Palette.textPrimary
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
-            .fontDesign(.rounded)
             .foregroundStyle(tint)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
@@ -95,19 +92,26 @@ struct SecondaryButtonStyle: ButtonStyle {
 struct Chip: View {
     let title: String
     var isSelected: Bool
-    var tint: Color = Palette.accent
+    var tint: Color = Palette.primary
+    /// A subject color shown as a dot before the title.
+    var dot: Color?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isSelected ? .white : Palette.textSecondary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(isSelected ? tint.opacity(0.18) : Palette.surface, in: Capsule())
-                .overlay(Capsule().stroke(isSelected ? tint : Palette.stroke, lineWidth: isSelected ? 1.5 : 1))
-                .contentShape(Capsule())
+            HStack(spacing: 7) {
+                if let dot {
+                    Circle().fill(dot).frame(width: 8, height: 8)
+                }
+                Text(title)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isSelected ? Palette.textPrimary : Palette.textSecondary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(isSelected ? tint.opacity(0.16) : Palette.surface, in: Capsule())
+            .overlay(Capsule().stroke(isSelected ? tint : Palette.stroke, lineWidth: isSelected ? 1.5 : 1))
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -135,9 +139,8 @@ struct StatTile: View {
 
             Text(value)
                 .font(.title3.weight(.bold))
-                .fontDesign(.rounded)
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(Palette.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
@@ -156,7 +159,6 @@ struct StreakBadge: View {
             Image(systemName: "flame.fill")
                 .foregroundStyle(days > 0 ? Palette.streak : Palette.textTertiary)
             Text("\(days)")
-                .fontDesign(.rounded)
                 .monospacedDigit()
         }
         .font(.subheadline.weight(.bold))
@@ -170,7 +172,7 @@ struct StreakBadge: View {
 
 // MARK: - Timeline bar
 
-/// A session drawn as a bar: lime where the phone was locked, dark where it was unlocked.
+/// A session drawn as a bar: tinted where the phone was locked, dark where it was unlocked.
 struct TimelineBar: View {
     let stretches: [DateInterval]
     let start: Date
@@ -182,7 +184,7 @@ struct TimelineBar: View {
             GeometryReader { proxy in
                 let width = proxy.size.width
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.08))
+                    Capsule().fill(Palette.track)
                     ForEach(Array(stretches.enumerated()), id: \.offset) { _, stretch in
                         let x = width * fraction(stretch.start)
                         let w = max(3, width * (fraction(stretch.end) - fraction(stretch.start)))

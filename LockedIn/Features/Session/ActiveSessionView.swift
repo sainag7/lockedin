@@ -17,7 +17,10 @@ struct ActiveSessionView: View {
             Spacer(minLength: 16)
             switch session.state {
             case .armed:
-                ArmedContent(showPasscodeWarning: !engine.deviceHasPasscode && settings.detectionMode == .automatic)
+                ArmedContent(
+                    showPasscodeWarning: !engine.deviceHasPasscode && settings.detectionMode == .automatic,
+                    tint: engine.subject.map { Palette.subjectColor($0.colorHex) } ?? Palette.accent
+                )
             case .locked:
                 LockedContent(session: session)
             case .paused:
@@ -142,7 +145,6 @@ struct ActiveSessionView: View {
         if let toast {
             Text("+\(DurationText.clock(toast.seconds)) locked in 🔒")
                 .font(.headline)
-                .fontDesign(.rounded)
                 .monospacedDigit()
                 .foregroundStyle(Palette.onAccent)
                 .padding(.horizontal, 18)
@@ -171,27 +173,27 @@ struct ActiveSessionView: View {
 
 private struct ArmedContent: View {
     let showPasscodeWarning: Bool
+    /// The subject's color, or green for "Anything".
+    let tint: Color
 
     var body: some View {
         VStack(spacing: 28) {
             ZStack {
                 Circle()
-                    .fill(Palette.accent.opacity(0.1))
-                    .frame(width: 200, height: 200)
+                    .fill(tint.opacity(0.12))
+                    .frame(width: 236, height: 236)
                 Circle()
-                    .stroke(Palette.accent.opacity(0.35), lineWidth: 2)
-                    .frame(width: 200, height: 200)
+                    .fill(tint)
+                    .frame(width: 196, height: 196)
                 Image(systemName: "lock.fill")
-                    .font(.system(size: 76, weight: .semibold))
-                    .foregroundStyle(Palette.accent)
+                    .font(.system(size: 72, weight: .semibold))
+                    .foregroundStyle(.white)
                     .symbolEffect(.pulse, options: .repeating)
             }
-            .shadow(color: Palette.accent.opacity(0.25), radius: 30)
 
             VStack(spacing: 10) {
                 Text("Lock your phone to start")
                     .font(.title2.weight(.bold))
-                    .fontDesign(.rounded)
                 Text("Press the side button. The timer runs while your phone is locked and pauses when you unlock.")
                     .font(.subheadline)
                     .foregroundStyle(Palette.textSecondary)
@@ -225,7 +227,7 @@ private struct PausedContent: View {
 
             VStack(spacing: 2) {
                 Text(DurationText.clock(session.bankedSeconds))
-                    .font(.system(size: 76, weight: .bold, design: .rounded))
+                    .font(.system(size: 76, weight: .bold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .lineLimit(1)
@@ -282,7 +284,7 @@ private struct BreakContent: View {
                 let onBreak = context.date.timeIntervalSince(since)
                 VStack(spacing: 2) {
                     Text(DurationText.clock(onBreak))
-                        .font(.system(size: 76, weight: .bold, design: .rounded))
+                        .font(.system(size: 76, weight: .bold))
                         .monospacedDigit()
                         .contentTransition(.numericText())
                         .lineLimit(1)
@@ -337,7 +339,7 @@ private struct LockedContent: View {
                     .tracking(1)
                     .foregroundStyle(Palette.accent)
                 Text(DurationText.clock(session.lockedSeconds(at: context.date)))
-                    .font(.system(size: 76, weight: .bold, design: .rounded))
+                    .font(.system(size: 76, weight: .bold))
                     .monospacedDigit()
                     .contentTransition(.numericText())
                     .lineLimit(1)

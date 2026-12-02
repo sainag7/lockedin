@@ -28,6 +28,29 @@ struct SubjectSlice: Identifiable {
     let name: String
     let color: Color
     let seconds: TimeInterval
+
+    /// Turns per-subject totals into labelled, colored slices, largest first.
+    static func make(_ totals: [UUID?: TimeInterval], subjects: [UUID: SubjectInfo]) -> [SubjectSlice] {
+        totals
+            .filter { $0.value > 0 }
+            .map { id, seconds in
+                let info = id.flatMap { subjects[$0] }
+                return SubjectSlice(
+                    id: id?.uuidString ?? "none",
+                    name: info.map { $0.emoji.isEmpty ? $0.name : "\($0.emoji) \($0.name)" } ?? "No subject",
+                    color: info.map { Palette.subjectColor($0.colorHex) } ?? Palette.noSubject,
+                    seconds: seconds
+                )
+            }
+            .sorted { $0.seconds > $1.seconds }
+    }
+}
+
+extension StudyData {
+    /// Locked-in time on one day, split by subject, largest first.
+    func subjectSlices(onDay day: Date, subjects: [UUID: SubjectInfo]) -> [SubjectSlice] {
+        SubjectSlice.make(StatsCalculator.subjectTotals(segments, within: calendar.interval(forDay: day)), subjects: subjects)
+    }
 }
 
 struct HourBucket: Identifiable {
@@ -109,20 +132,7 @@ struct PeriodStats {
             span = DateInterval(start: data.now, duration: 0)
         }
 
-        let bySubject = StatsCalculator.subjectTotals(data.segments, within: span)
-        let slices = bySubject
-            .filter { $0.value > 0 }
-            .map { id, seconds -> SubjectSlice in
-                let info = id.flatMap { subjects[$0] }
-                return SubjectSlice(
-                    id: id?.uuidString ?? "none",
-                    name: info.map { $0.emoji.isEmpty ? $0.name : "\($0.emoji) \($0.name)" } ?? "No subject",
-                    color: info.map { Palette.subjectColor($0.colorHex) } ?? Color.white.opacity(0.35),
-                    seconds: seconds
-                )
-            }
-            .sorted { $0.seconds > $1.seconds }
-        self.subjects = slices
+        self.subjects = SubjectSlice.make(StatsCalculator.subjectTotals(data.segments, within: span), subjects: subjects)
 
         let hourly = StatsCalculator.hourlyTotals(data.segments, within: span, calendar: cal.calendar)
         self.hours = (0..<24).map { HourBucket(hour: $0, seconds: hourly[$0] ?? 0) }
@@ -138,8 +148,8 @@ struct PeriodStats {
             total: total,
             previousTotal: previousTotal,
             hourly: hourly,
-            topSubject: slices.first.map { ($0.name, $0.seconds) },
-            hasSubjects: slices.contains { $0.id != "none" },
+            topSubject: self.subjects.first.map { ($0.name, $0.seconds) },
+            hasSubjects: self.subjects.contains { $0.id != "none" },
             goalDays: goalDays,
             countedDays: counted.count,
             weekdayTotals: weekdayTotals,
