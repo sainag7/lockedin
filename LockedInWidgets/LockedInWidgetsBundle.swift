@@ -5,5 +5,6 @@ import WidgetKit
 struct LockedInWidgetsBundle: WidgetBundle {
     var body: some Widget {
         LockInLiveActivity()
+        LockInControl()
     }
 }
