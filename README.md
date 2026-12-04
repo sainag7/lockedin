@@ -9,19 +9,22 @@
   &nbsp;
   <img src="docs/screenshots/06-lock-screen.jpg" width="240" alt="Live Activity timer on the Lock Screen">
   &nbsp;
-  <img src="docs/screenshots/09-stats.png" width="240" alt="Monthly stats chart">
+  <img src="docs/screenshots/14-day.png" width="240" alt="Day view: each session's locked-in and phone time across the day">
 </p>
 
 ## What you can do
 
 - **Focus by locking your phone.** Pick what you're studying, optionally set a target (25m, 50m, 1h 30m…), tap **Lock In**, and put the phone down. The timer only counts while the screen is locked.
-- **See the timer without unlocking.** A Live Activity on the Lock Screen and in the Dynamic Island shows the running time and your progress toward the target.
+- **See the timer without unlocking.** A Live Activity on the Lock Screen and in the Dynamic Island shows the running time and your progress toward the target, with buttons to change the sound, pause, or end the session.
+- **Start from Control Center.** Add the **Lock In** button to Control Center (or the Lock Screen or Action button) and tap it to start a session with your focus sound, without opening the app. Hold it while editing Control Center to pick the sound and target. Siri works too: "Lock in with LockedIn".
 - **Unlock = stop.** Picking up your phone stops the clock instantly, in any app. Each unlock is counted, so you can see how often you checked your phone.
 - **Take real breaks.** Pause a session for a break and set a 5–30 minute reminder. Break time doesn't count against your focus score.
 - **Play focus sounds.** Pick a background noise for your session from the speaker button: Dark (brown), Balanced (pink), Bright (white), plus Deep and Ocean. They're generated on the fly, loop seamlessly, mix with your music, and play while the phone is locked.
 - **Hit a daily goal and build streaks.** Set a daily goal, watch the ring fill up, and keep your streak going.
-- **See where your time goes.** Week, month, and year charts, a subject breakdown, your best hours of the day, and plain-English insights like "Up 32% from this point last month."
-- **Look back at every session.** A calendar heatmap of your history, with a timeline of each session's locked stretches and unlocks.
+- **See where your time goes.** Day, week, month, and year charts, a subject breakdown, your best hours of the day, and plain-English insights like "Up 32% from this point last month." The Day view shows your hours across the day and each session's locked-in time next to its phone time.
+- **Know how long you locked in vs. used your phone.** Every session's timeline is labelled: green for locked in, amber for time on your phone, blue for breaks, with the totals underneath.
+- **Fix a session's times.** Forgot to end a session, or the phone sat face down unlocked? Tap **Edit Times** on any session to change when it started and ended and when you were really locked in. Your stats and streak update to match.
+- **Look back at every session.** A calendar heatmap of your history, with every session for the day you pick.
 - **Keep your data.** Everything stays on your iPhone: no account, no servers. You can export it all to CSV anytime.
 
 ## How a session works
@@ -30,19 +33,23 @@
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/04-home.png" width="230"> | <img src="docs/screenshots/05-lock-in.png" width="230"> | <img src="docs/screenshots/06-lock-screen.jpg" width="230"> |
 
-| 4. Unlock and the timer stops | 5. End it and get your summary |
+| 4. Unlock and the timer stops | 5. End it and see locked-in vs. phone time |
 | :---: | :---: |
 | <img src="docs/screenshots/07-unlocked.png" width="230"> | <img src="docs/screenshots/08-summary.png" width="230"> |
 
 ## Tour
 
-| Stats | Insights and subjects | History | Session detail |
+| Stats | Your day | Insights and subjects | History |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/09-stats.png" width="190"> | <img src="docs/screenshots/10-insights.png" width="190"> | <img src="docs/screenshots/11-history.png" width="190"> | <img src="docs/screenshots/12-session-detail.png" width="190"> |
+| <img src="docs/screenshots/09-stats.png" width="190"> | <img src="docs/screenshots/14-day.png" width="190"> | <img src="docs/screenshots/10-insights.png" width="190"> | <img src="docs/screenshots/11-history.png" width="190"> |
 
-| Onboarding | How it works | Daily goal | Settings |
-| :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/01-onboarding.png" width="190"> | <img src="docs/screenshots/02-how-it-works.png" width="190"> | <img src="docs/screenshots/03-daily-goal.png" width="190"> | <img src="docs/screenshots/13-settings.png" width="190"> |
+| Session detail | Edit times | Settings |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/12-session-detail.png" width="190"> | <img src="docs/screenshots/15-edit-times.png" width="190"> | <img src="docs/screenshots/13-settings.png" width="190"> |
+
+| Onboarding | How it works | Daily goal |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01-onboarding.png" width="190"> | <img src="docs/screenshots/02-how-it-works.png" width="190"> | <img src="docs/screenshots/03-daily-goal.png" width="190"> |
 
 <sub>Screenshots are from the iOS Simulator with the app's built-in sample data.</sub>
 
@@ -100,7 +107,7 @@ Then open **Settings → Diagnostics → Copy log**. The log shows every lock de
 | `LockedIn/Data` | SwiftData models, settings, stats calculations, CSV export, sample data |
 | `LockedIn/Features` | Screens: Onboarding, Home, Session, Stats, History, Settings |
 | `LockedIn/DesignSystem` | Shared UI pieces (cards, ring, chips, buttons, timeline) |
-| `LockedInWidgets` | Lock Screen / Dynamic Island Live Activity |
+| `LockedInWidgets` | Lock Screen / Dynamic Island Live Activity and the Control Center button |
 | `Shared` | Code compiled into both the app and the widget |
 | `LockedInTests` | Engine and stats tests |
 
