@@ -90,6 +90,8 @@ nonisolated struct FinishedSession: Equatable, Sendable {
     var breakCount = 0
     /// Break time after the first lock, which is left out of focus.
     var breakSeconds: TimeInterval = 0
+    /// When each break happened.
+    var breaks: [DateInterval] = []
 
     var lockedSeconds: TimeInterval { stretches.reduce(0) { $0 + $1.duration } }
     var firstLockAt: Date? { stretches.first?.start }
@@ -607,6 +609,7 @@ final class SessionEngine {
     /// Records a finished break. Only time after the first lock is kept, since only that affects focus.
     private func closeBreak(_ s: inout ActiveSession, since: Date, at end: Date) {
         s.breakCount += 1
+        if end > since { s.breaks.append(DateInterval(start: since, end: end)) }
         if let first = s.firstLockAt {
             s.breakSeconds += max(0, end.timeIntervalSince(max(since, first)))
         }
@@ -644,7 +647,8 @@ final class SessionEngine {
             leftAppCount: s.leftAppCount,
             reason: reason,
             breakCount: s.breakCount,
-            breakSeconds: s.breakSeconds
+            breakSeconds: s.breakSeconds,
+            breaks: s.breaks
         )
         let keep = finished.lockedSeconds >= config().minimumSessionLength
         let savedID = keep ? archive.archive(finished) : nil

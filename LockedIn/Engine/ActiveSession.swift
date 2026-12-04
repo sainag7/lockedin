@@ -53,6 +53,8 @@ nonisolated struct ActiveSession: Codable, Equatable, Sendable {
     // Added with Pause. Optional so sessions saved by earlier builds still load.
     private var storedBreakCount: Int?
     private var storedBreakSeconds: TimeInterval?
+    // Added with the session timeline, so it can tell breaks apart from phone time.
+    private var storedBreaks: [DateInterval]?
 
     init(startedAt: Date, subjectID: UUID?, targetSeconds: TimeInterval?) {
         self.startedAt = startedAt
@@ -71,6 +73,12 @@ nonisolated struct ActiveSession: Codable, Equatable, Sendable {
     var breakSeconds: TimeInterval {
         get { storedBreakSeconds ?? 0 }
         set { storedBreakSeconds = newValue }
+    }
+
+    /// When each finished break happened (whole breaks, including any before the first lock).
+    var breaks: [DateInterval] {
+        get { storedBreaks ?? [] }
+        set { storedBreaks = newValue }
     }
 
     var lockedSince: Date? {
