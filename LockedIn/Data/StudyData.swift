@@ -8,6 +8,8 @@ nonisolated struct SessionSample: Sendable {
     var lockedSeconds: TimeInterval
     var focus: Double?
     var subjectID: UUID?
+    /// Unlocked time between the first lock and the end, not counting breaks.
+    var phoneSeconds: TimeInterval = 0
 }
 
 /// Every locked stretch as plain values: the saved sessions plus the one in progress.
@@ -40,7 +42,8 @@ struct StudyData {
                 end: session.endedAt,
                 lockedSeconds: session.lockedSeconds,
                 focus: session.focus,
-                subjectID: subjectID
+                subjectID: subjectID,
+                phoneSeconds: session.timeline.phoneSeconds
             ))
         }
         if let active {

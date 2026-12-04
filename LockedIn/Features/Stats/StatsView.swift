@@ -17,6 +17,11 @@ struct StatsView: View {
         let infos = Dictionary(subjects.map { ($0.id, $0.info) }, uniquingKeysWith: { first, _ in first })
         let stats = PeriodStats(data: data, range: range, offset: offset, goal: settings.dailyGoal, subjects: infos)
         let streaks = data.streaks(goal: settings.dailyGoal)
+        let calendar = settings.statsCalendar
+        let day = calendar.addingDays(offset, to: data.today)
+        let daySessions = range == .day
+            ? sessions.filter { calendar.day(for: $0.startedAt) == day }.sorted { $0.startedAt < $1.startedAt }
+            : []
 
         NavigationStack {
             ScrollView {
@@ -43,11 +48,16 @@ struct StatsView: View {
                         .padding(.top, 40)
                     } else {
                         TotalCard(stats: stats, goal: settings.dailyGoal, selectedDate: $selectedDate)
-                        StatTiles(stats: stats)
+                        if range == .day {
+                            DayTiles(stats: stats, goal: settings.dailyGoal, sessions: daySessions)
+                            DayCard(dayInterval: calendar.interval(forDay: day), sessions: daySessions)
+                        } else {
+                            StatTiles(stats: stats)
+                        }
                         StreakCard(streaks: streaks, goal: settings.dailyGoal)
                         if !stats.insights.isEmpty { InsightsCard(lines: stats.insights) }
                         if !stats.subjects.isEmpty { SubjectsCard(stats: stats) }
-                        if stats.total > 0 { HoursCard(hours: stats.hours) }
+                        if stats.total > 0 && range != .day { HoursCard(hours: stats.hours) }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -157,8 +167,15 @@ private struct PeriodBarsChart: View {
     let goal: TimeInterval
     @Binding var selectedDate: Date?
 
-    private var unit: Calendar.Component { stats.range == .year ? .month : .day }
-    private var showGoal: Bool { stats.range != .year && goal > 0 }
+    private var unit: Calendar.Component {
+        switch stats.range {
+        case .day: .hour
+        case .week, .month: .day
+        case .year: .month
+        }
+    }
+    /// The daily goal line only makes sense on bars that are whole days.
+    private var showGoal: Bool { (stats.range == .week || stats.range == .month) && goal > 0 }
 
     var body: some View {
         let selected = selectedBucket
@@ -180,7 +197,7 @@ private struct PeriodBarsChart: View {
                     y: .value("Minutes", bucket.minutes)
                 )
                 .foregroundStyle(color(for: bucket))
-                .cornerRadius(stats.range == .month ? 3 : 6)
+                .cornerRadius(stats.range == .month || stats.range == .day ? 3 : 6)
                 .opacity(selected == nil || selected?.date == bucket.date ? 1 : 0.35)
                 .accessibilityLabel(label(for: bucket.date))
                 .accessibilityValue(DurationText.spoken(bucket.seconds))
@@ -268,6 +285,7 @@ private struct PeriodBarsChart: View {
 
     private var xAxisValues: AxisMarkValues {
         switch stats.range {
+        case .day: .stride(by: .hour, count: 6)
         case .week: .stride(by: .day)
         case .month: .stride(by: .day, count: 7)
         case .year: .stride(by: .month)
@@ -276,6 +294,7 @@ private struct PeriodBarsChart: View {
 
     private var xAxisFormat: Date.FormatStyle {
         switch stats.range {
+        case .day: .dateTime.hour()
         case .week: .dateTime.weekday(.abbreviated)
         case .month: .dateTime.day()
         case .year: .dateTime.month(.narrow)
@@ -288,9 +307,13 @@ private struct PeriodBarsChart: View {
     }
 
     private func label(for date: Date) -> String {
-        stats.range == .year
-            ? date.formatted(.dateTime.month(.wide))
-            : date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        switch stats.range {
+        case .day:
+            let end = Calendar.current.date(byAdding: .hour, value: 1, to: date) ?? date
+            return "\(date.formatted(.dateTime.hour())) – \(end.formatted(.dateTime.hour()))"
+        case .week, .month: return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        case .year: return date.formatted(.dateTime.month(.wide))
+        }
     }
 }
 
@@ -308,6 +331,199 @@ private struct StatTiles: View {
             StatTile(title: "Avg focus", value: stats.averageFocus.map { "\(Int(($0 * 100).rounded()))%" } ?? "–", systemImage: "scope", tint: Color(hex: 0x6EE7B7))
             StatTile(title: "Goal days", value: "\(stats.goalDays) of \(stats.countedDays)", systemImage: "target", tint: Palette.streak)
         }
+    }
+}
+
+// MARK: - Day
+
+private struct DayTiles: View {
+    let stats: PeriodStats
+    let goal: TimeInterval
+    let sessions: [StudySession]
+
+    var body: some View {
+        let firstLock = sessions.compactMap(\.firstLockAt).min()
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+            StatTile(title: "On phone", value: DurationText.short(stats.phoneSeconds), systemImage: "iphone", tint: Palette.paused)
+            StatTile(title: "Daily goal", value: goalText, systemImage: "target", tint: Palette.streak)
+            StatTile(title: "Sessions", value: "\(stats.sessionCount)", systemImage: "square.stack.3d.up.fill", tint: Color(hex: 0x7DD3FC))
+            StatTile(title: "Longest session", value: DurationText.short(stats.longestSession), systemImage: "timer", tint: Color(hex: 0xC4B5FD))
+            StatTile(title: "Avg focus", value: stats.averageFocus.map { "\(Int(($0 * 100).rounded()))%" } ?? "–", systemImage: "scope", tint: Color(hex: 0x6EE7B7))
+            StatTile(title: "First lock-in", value: firstLock?.formatted(date: .omitted, time: .shortened) ?? "–", systemImage: "sunrise.fill", tint: Palette.onBreak)
+        }
+    }
+
+    private var goalText: String {
+        guard goal > 0 else { return "–" }
+        return stats.total >= goal ? "Met ✓" : "\(DurationText.short(goal - stats.total)) to go"
+    }
+}
+
+/// The day's sessions on one strip (locked in vs on the phone), then each session to tap and fix.
+private struct DayCard: View {
+    let dayInterval: DateInterval
+    let sessions: [StudySession]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Your day", trailing: sessions.isEmpty ? nil : (sessions.count == 1 ? "1 session" : "\(sessions.count) sessions"))
+            if sessions.isEmpty {
+                Text("No sessions this day.")
+                    .font(.subheadline)
+                    .foregroundStyle(Palette.textSecondary)
+            } else {
+                DayStrip(window: window, timelines: sessions.map(\.timeline))
+                VStack(spacing: 0) {
+                    ForEach(sessions) { session in
+                        NavigationLink {
+                            SessionDetailView(session: session)
+                        } label: {
+                            DaySessionRow(session: session)
+                        }
+                        .buttonStyle(.plain)
+                        if session.id != sessions.last?.id {
+                            Divider().overlay(Palette.stroke)
+                        }
+                    }
+                }
+                Label("Tap a session to fix its times.", systemImage: "pencil")
+                    .font(.caption)
+                    .foregroundStyle(Palette.textTertiary)
+            }
+        }
+        .card()
+    }
+
+    /// The part of the day with sessions in it, on whole hours, at least four hours long.
+    private var window: DateInterval {
+        let calendar = Calendar.current
+        guard let first = sessions.map({ $0.timeline.start }).min(),
+              let last = sessions.map(\.endedAt).max()
+        else { return dayInterval }
+        var start = calendar.dateInterval(of: .hour, for: first)?.start ?? first
+        var end = calendar.dateInterval(of: .hour, for: last)?.end ?? last
+        let minimum: TimeInterval = 4 * 3600
+        if end.timeIntervalSince(start) < minimum {
+            let pad = (minimum - end.timeIntervalSince(start)) / 2
+            start = calendar.dateInterval(of: .hour, for: start.addingTimeInterval(-pad))?.start ?? start
+            end = start.addingTimeInterval(max(minimum, end.timeIntervalSince(start)))
+        }
+        start = max(start, dayInterval.start)
+        end = min(max(end, start.addingTimeInterval(3600)), dayInterval.end)
+        return DateInterval(start: start, end: max(end, start))
+    }
+}
+
+private struct DayStrip: View {
+    let window: DateInterval
+    let timelines: [SessionTimeline]
+
+    var body: some View {
+        VStack(spacing: 6) {
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Palette.track)
+                    ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
+                        let x = width * fraction(piece.start)
+                        let w = max(2, width * (fraction(piece.end) - fraction(piece.start)))
+                        Rectangle()
+                            .fill(TimelineBar.color(piece.kind))
+                            .frame(width: w)
+                            .offset(x: x)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+            .frame(height: 22)
+
+            HStack {
+                ForEach(Array(ticks.enumerated()), id: \.offset) { index, tick in
+                    if index > 0 { Spacer() }
+                    Text(tick.formatted(.dateTime.hour()))
+                }
+            }
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(Palette.textTertiary)
+
+            HStack(spacing: 14) {
+                legend(.locked, "Locked in")
+                legend(.phone, "On phone")
+                if pieces.contains(where: { $0.kind == .onBreak }) { legend(.onBreak, "Break") }
+                Spacer()
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Your day from \(window.start.formatted(date: .omitted, time: .shortened)) to \(window.end.formatted(date: .omitted, time: .shortened))")
+    }
+
+    private var pieces: [SessionTimeline.Piece] { timelines.flatMap(\.pieces) }
+
+    /// Start, middle and end of the window.
+    private var ticks: [Date] {
+        let middle = Calendar.current.dateInterval(of: .hour, for: window.start.addingTimeInterval(window.duration / 2))?.start
+        return [window.start, middle, window.end].compactMap { $0 }
+    }
+
+    private func legend(_ kind: SessionTimeline.Kind, _ title: String) -> some View {
+        HStack(spacing: 5) {
+            RoundedRectangle(cornerRadius: 2).fill(TimelineBar.color(kind)).frame(width: 9, height: 9)
+            Text(title)
+        }
+        .font(.caption2)
+        .foregroundStyle(Palette.textTertiary)
+    }
+
+    private func fraction(_ date: Date) -> CGFloat {
+        guard window.duration > 0 else { return 0 }
+        return CGFloat(min(max(date.timeIntervalSince(window.start) / window.duration, 0), 1))
+    }
+}
+
+private struct DaySessionRow: View {
+    let session: StudySession
+
+    var body: some View {
+        let timeline = session.timeline
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(Palette.subjectColor(session.subject?.colorHex))
+                    .frame(width: 4, height: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(session.subject?.label ?? "Session")
+                            .font(.subheadline.weight(.semibold))
+                            .lineLimit(1)
+                        if session.editedAt != nil {
+                            Image(systemName: "pencil")
+                                .font(.caption2)
+                                .foregroundStyle(Palette.textTertiary)
+                                .accessibilityLabel("Edited")
+                        }
+                    }
+                    Text("\(session.startedAt.formatted(date: .omitted, time: .shortened)) – \(session.endedAt.formatted(date: .omitted, time: .shortened))")
+                        .font(.caption)
+                        .foregroundStyle(Palette.textSecondary)
+                }
+                Spacer(minLength: 6)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(DurationText.short(timeline.lockedSeconds))
+                        .font(.subheadline.weight(.bold))
+                        .monospacedDigit()
+                    Text("\(DurationText.short(timeline.phoneSeconds)) phone")
+                        .font(.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(Palette.paused)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Palette.textTertiary)
+            }
+            TimelineBar(timeline: timeline, showsDetails: false)
+        }
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
     }
 }
 

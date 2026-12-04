@@ -2,13 +2,14 @@ import Foundation
 import SwiftUI
 
 nonisolated enum StatsRange: String, CaseIterable, Identifiable, Sendable {
-    case week, month, year
+    case day, week, month, year
 
     var id: String { rawValue }
     var title: String { rawValue.capitalized }
 
     var component: Calendar.Component {
         switch self {
+        case .day: .day
         case .week: .weekOfYear
         case .month: .month
         case .year: .year
@@ -74,6 +75,8 @@ struct PeriodStats {
     let longestSession: TimeInterval
     let sessionCount: Int
     let averageFocus: Double?
+    /// Time on the phone (unlocked, not on a break) during the period's sessions.
+    let phoneSeconds: TimeInterval
     let goalDays: Int
     let countedDays: Int
     let subjects: [SubjectSlice]
@@ -93,8 +96,10 @@ struct PeriodStats {
         self.isCurrent = offset == 0
         (self.title, self.subtitle) = Self.titles(range: range, offset: offset, days: days, calendar: cal.calendar)
 
-        // Bars: one per day, or one per month for a year.
-        if range == .year {
+        // Bars: one per hour for a day, one per day for a week or month, one per month for a year.
+        if range == .day, let day = days.first {
+            buckets = Self.hourBuckets(cal.interval(forDay: day), segments: data.segments, calendar: cal.calendar)
+        } else if range == .year {
             let byMonth: [Date: [Date]] = Dictionary(grouping: days) { day in
                 cal.calendar.dateInterval(of: .month, for: day)?.start ?? day
             }
@@ -107,7 +112,14 @@ struct PeriodStats {
 
         let total = sum(days)
         let comparableDays = isCurrent ? Array(previousDays.prefix(counted.count)) : previousDays
-        let previousTotal = sum(comparableDays)
+        var previousTotal = sum(comparableDays)
+        if range == .day, isCurrent, let yesterday = previousDays.first {
+            // Today so far against yesterday up to the same time, so mornings don't look like a slump.
+            let start = cal.interval(forDay: yesterday).start
+            let soFar = max(0, data.now.timeIntervalSince(cal.interval(forDay: data.today).start))
+            let window = DateInterval(start: start, duration: soFar)
+            previousTotal = StatsCalculator.clip(data.segments, to: window).reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
+        }
         self.total = total
         self.previousTotal = previousTotal
         self.countedDays = counted.count
@@ -123,6 +135,7 @@ struct PeriodStats {
         self.longestSession = sessions.map(\.lockedSeconds).max() ?? 0
         let focusValues = sessions.compactMap(\.focus)
         self.averageFocus = focusValues.isEmpty ? nil : focusValues.reduce(0, +) / Double(focusValues.count)
+        self.phoneSeconds = sessions.reduce(0) { $0 + $1.phoneSeconds }
 
         // Subject and time-of-day breakdowns use the period's real time span.
         let span: DateInterval
@@ -157,6 +170,20 @@ struct PeriodStats {
         )
     }
 
+    /// Locked seconds in each clock hour of `interval`.
+    private static func hourBuckets(_ interval: DateInterval, segments: [SegmentSample], calendar: Calendar) -> [ChartBucket] {
+        var buckets: [ChartBucket] = []
+        var cursor = interval.start
+        while cursor < interval.end {
+            let next = min(calendar.date(byAdding: .hour, value: 1, to: cursor) ?? interval.end, interval.end)
+            let hour = DateInterval(start: cursor, end: next)
+            let seconds = StatsCalculator.clip(segments, to: hour).reduce(0) { $0 + $1.end.timeIntervalSince($1.start) }
+            buckets.append(ChartBucket(date: cursor, seconds: seconds))
+            cursor = next
+        }
+        return buckets
+    }
+
     private static func days(_ range: StatsRange, offset: Int, data: StudyData) -> [Date] {
         let calendar = data.calendar.calendar
         guard let current = calendar.dateInterval(of: range.component, for: data.today),
@@ -169,6 +196,9 @@ struct PeriodStats {
     private static func titles(range: StatsRange, offset: Int, days: [Date], calendar: Calendar) -> (String, String) {
         guard let first = days.first, let last = days.last else { return ("", "") }
         switch range {
+        case .day:
+            let subtitle = offset == 0 ? "Today" : offset == -1 ? "Yesterday" : "\(-offset) days ago"
+            return (first.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()), subtitle)
         case .week:
             let sameMonth = calendar.isDate(first, equalTo: last, toGranularity: .month)
             let end = sameMonth ? last.formatted(.dateTime.day()) : last.formatted(.dateTime.month(.abbreviated).day())
@@ -203,7 +233,9 @@ nonisolated enum Insights {
         guard total > 0 else { return [] }
         var lines: [String] = []
         let noun = range.rawValue
-        let comparedTo = isCurrent ? "this point last \(noun)" : "the \(noun) before"
+        let comparedTo = range == .day
+            ? (isCurrent ? "this time yesterday" : "the day before")
+            : (isCurrent ? "this point last \(noun)" : "the \(noun) before")
 
         if previousTotal > 0 {
             let change = (total - previousTotal) / previousTotal
@@ -231,7 +263,7 @@ nonisolated enum Insights {
             lines.append("You hit your daily goal on \(goalDays) of \(countedDays) days.")
         }
 
-        if range != .week, let best = weekdayTotals.max(by: { $0.value < $1.value }), best.value > 0 {
+        if range == .month || range == .year, let best = weekdayTotals.max(by: { $0.value < $1.value }), best.value > 0 {
             let name = calendar.weekdaySymbols[(best.key - 1) % 7]
             lines.append("\(name)s are your strongest day.")
         }
