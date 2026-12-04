@@ -180,8 +180,9 @@ private struct PeriodBarsChart: View {
     var body: some View {
         let selected = selectedBucket
         let peak = max(stats.buckets.map(\.minutes).max() ?? 0, showGoal ? goal / 60 : 0, 1)
-        let step = Self.tickStep(forPeakMinutes: peak)
-        let top = (peak * 1.08 / step).rounded(.up) * step
+        // An hour's bar can't pass 60 minutes, so the Day chart always tops out there.
+        let step = stats.range == .day ? 15 : Self.tickStep(forPeakMinutes: peak)
+        let top = stats.range == .day ? 60 : (peak * 1.08 / step).rounded(.up) * step
 
         VStack(alignment: .leading, spacing: 12) {
             chart(selected: selected, step: step, top: top)
@@ -239,7 +240,9 @@ private struct PeriodBarsChart: View {
         }
         .chartXAxis {
             AxisMarks(values: xAxisValues) { _ in
-                AxisValueLabel(format: xAxisFormat, centered: true)
+                // Centre a label under its bar only when there's one label per bar; with one label
+                // every week or every six hours, it belongs at the start of that span.
+                AxisValueLabel(format: xAxisFormat, centered: stats.range == .week || stats.range == .year)
             }
         }
         .frame(height: 210)
