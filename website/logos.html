@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locked In logos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a designer's concept sheet, quiet so the marks do the talking
+   IDEA a pinned-up sheet of icon roughs, each shown at App Store, Home Screen and Settings size
+   PICTURE six app icons drawn large, each with its wordmark on dark and light bars
+   COLOUR graphite ground from the app, off-white ink; each mark brings its own colour
+   TYPE Inter Tight for names and wordmarks, Inter for notes
+   LAYOUT three columns on a laptop, two at 720px, one on a phone */
+:root{color-scheme:dark;--bg:#0c0c0e;--s1:#151518;--line:#2a2a2f;--ink:#ededef;--mut:#9a9aa3;--tight:"Inter Tight","Inter",system-ui,-apple-system,sans-serif;--sans:"Inter",system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+.band{padding-block:clamp(32px,5vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:700 clamp(32px,4.4vw,48px)/1.05 var(--tight);letter-spacing:-.02em;margin:0 0 12px}
+.lede{color:var(--mut);font-size:17px;max-width:40em;margin:0 0 36px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.card{background:var(--s1);border:1px solid var(--line);border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:18px}
+.top{display:flex;gap:20px;align-items:flex-end}
+.top svg{flex:none;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
+.sizes{display:flex;gap:12px;align-items:flex-end;padding-bottom:4px}
+h2{font:600 21px/1.2 var(--tight);letter-spacing:-.01em;margin:0 0 4px}
+.card p{margin:0;color:var(--mut);font-size:15px}
+.lock{display:flex;align-items:center;gap:10px;border-radius:14px;padding:12px 14px;font:700 19px var(--tight);letter-spacing:-.01em}
+.lock.d{background:#111113;color:#ededef;border:1px solid #232327}
+.lock.l{background:#ededef;color:#111113}
+.note{color:#6b6b74;font-size:14px;margin-top:28px}
+@media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}.top svg.big{width:112px;height:112px}}
+</style>
+</head>
+<body>
+<main class="band">
+  <div class="wrap">
+    <h1>Locked In logo concepts</h1>
+    <p class="lede">Six directions to replace the glowing green padlock. Each is shown as an app icon at App Store, Home Screen and Settings size, then as a wordmark on dark and light.</p>
+    <div class="grid" id="grid"></div>
+    <p class="note">Rough concepts drawn in SVG. Any of them can be mixed, recoloured or redrawn before it becomes the app icon.</p>
+  </div>
+</main>
+<script>
+{
+const F='font-family="Inter Tight, Inter, system-ui, sans-serif"';
+const arch=(r,y0,y1)=>`M${50-r} ${y1}V${y0}a${r} ${r} 0 0 1 ${2*r} 0V${y1}`;
+const MARKS=[
+  {n:"Timer shackle",d:"The padlock's shackle is a progress ring that fills as you focus. Lock and timer in one shape.",
+   bg:'<linearGradient id="g{i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26262b"/><stop offset="1" stop-color="#111113"/></linearGradient>',
+   fill:'url(#g{i})',
+   art:`<path d="${arch(15,40,50)}" fill="none" stroke="#76767f" stroke-width="8" stroke-linecap="round"/><path d="${arch(15,40,50)}" fill="none" stroke="#8ccba6" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="64 100"/><rect x="26" y="46" width="48" height="34" rx="9" fill="#ededef"/><circle cx="50" cy="60" r="4.2" fill="#111113"/><rect x="48" y="61" width="4" height="9" rx="2" fill="#111113"/>`},
+  {n:"Arch over in",d:"A shackle sits over a bold lowercase in, so the icon reads as the name. Black on off-white stands out on any Home Screen.",
+   bg:'',fill:'#ededef',
+   art:`<path d="${arch(19,36,52)}" fill="none" stroke="#111113" stroke-width="9" stroke-linecap="round"/><text x="50" y="82" text-anchor="middle" ${F} font-weight="700" font-size="38" letter-spacing="-1.5" fill="#111113">in</text>`},
+  {n:"Keyhole",d:"Just the keyhole, cut out of a calm blue field. The quietest mark, and the easiest to spot at small sizes.",
+   bg:'<linearGradient id="g{i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9dbde0"/><stop offset="1" stop-color="#5d84ae"/></linearGradient>',
+   fill:'url(#g{i})',
+   art:`<circle cx="50" cy="41" r="13" fill="#111113"/><path d="M44.5 47 L39 76 Q38.6 78 40.6 78 H59.4 Q61.4 78 61 76 L55.5 47Z" fill="#111113"/>`},
+  {n:"Side button",d:"A phone outline with its side button lit, the one press that starts every session.",
+   bg:'',fill:'#111113',
+   art:`<rect x="32" y="15" width="36" height="70" rx="11" fill="none" stroke="#ededef" stroke-width="5"/><rect x="44" y="22" width="12" height="4.5" rx="2.25" fill="#ededef"/><rect x="70.5" y="33" width="5" height="15" rx="2.5" fill="#e2b97a"/><rect x="40" y="62" width="20" height="4" rx="2" fill="#3a3a41"/><rect x="40" y="62" width="13" height="4" rx="2" fill="#8ccba6"/>`},
+  {n:"Brackets",d:"A dot held inside heavy brackets: you, locked in. Works as a monogram anywhere, even as type.",
+   bg:'',fill:'#1d1d21',
+   art:`<path d="M38 25H28V75H38M62 25H72V75H62" fill="none" stroke="#ededef" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="50" r="8.5" fill="#e2b97a"/>`},
+  {n:"Subject stripes",d:"The shackle is drawn in the subject colours, one stripe per subject. The most colourful of the six, and the closest to the app.",
+   bg:'',fill:'#111113',
+   art:[["#7f8bd6",22],["#c99a63",16.5],["#62a99b",11],["#c47a8f",5.5]].map(([c,r])=>`<path d="${arch(r,44,52)}" fill="none" stroke="${c}" stroke-width="4.6"/>`).join("")+`<rect x="22" y="50" width="56" height="31" rx="9" fill="#ededef"/>`}
+];
+let uid=0;
+const icon=(m,size,cls="")=>{const i=uid++;return `<svg class="${cls}" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="${m.n} icon"><defs>${m.bg.replaceAll("{i}",i)}<clipPath id="c${i}"><rect width="100" height="100" rx="22.4"/></clipPath></defs><g clip-path="url(#c${i})"><rect width="100" height="100" fill="${m.fill.replaceAll("{i}",i)}"/>${m.art}</g><rect x=".5" y=".5" width="99" height="99" rx="22" fill="none" stroke="rgba(255,255,255,.08)"/></svg>`};
+document.getElementById("grid").innerHTML=MARKS.map(m=>`<article class="card">
+  <div class="top">${icon(m,140,"big")}<div class="sizes">${icon(m,60)}${icon(m,29)}</div></div>
+  <div><h2>${m.n}</h2><p>${m.d}</p></div>
+  <div class="lock d">${icon(m,34)}Locked In</div>
+  <div class="lock l">${icon(m,34)}Locked In</div>
+</article>`).join("");
+}
+</script>
+</body>
+</html>

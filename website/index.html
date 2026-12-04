@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locked In</title>
+<meta name="description" content="Locked In is a focus timer for iPhone that only runs while your phone is locked. Unlock it and the clock stops.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2222.4%22%20fill%3D%22%231b1b1e%22/%3E%3Cpath%20d%3D%22M35%2050V40a15%2015%200%200%201%2030%200V50%22%20fill%3D%22none%22%20stroke%3D%22%2376767f%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M35%2050V40a15%2015%200%200%201%2030%200V50%22%20fill%3D%22none%22%20stroke%3D%22%238ccba6%22%20stroke-width%3D%228%22%20stroke-linecap%3D%22round%22%20pathLength%3D%22100%22%20stroke-dasharray%3D%2264%20100%22/%3E%3Crect%20x%3D%2226%22%20y%3D%2246%22%20width%3D%2248%22%20height%3D%2234%22%20rx%3D%229%22%20fill%3D%22%23ededef%22/%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2260%22%20r%3D%224.2%22%20fill%3D%22%23111113%22/%3E%3Crect%20x%3D%2248%22%20y%3D%2261%22%20width%3D%224%22%20height%3D%229%22%20rx%3D%222%22%20fill%3D%22%23111113%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Inter+Tight:wght@300;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: a study tool, calm and confident, a little dry
+   IDEA the iPhone itself: the page behaves like the phone you lock, with the app's Graphite colours
+   PICTURE a working phone in the hero: lock it and the Live Activity counts, pick it up and it stops
+   COLOUR graphite ground, off-white ink, sage green = locked in, amber = unlocked, blue = break
+   TYPE Inter Tight for titles and big numbers, Inter for text
+   LAYOUT laptop: title, readout and controls left, phone right; phone: title, phone, controls */
+:root{color-scheme:dark;--bg:#0c0c0e;--s1:#151518;--s2:#1d1d21;--line:#2a2a2f;--ink:#ededef;--mut:#9a9aa3;--faint:#6b6b74;--green:#8ccba6;--amber:#e2b97a;--blue:#8aafd6;--flame:#d9a05a;--tight:"Inter Tight","Inter",system-ui,-apple-system,sans-serif;--sans:"Inter",system-ui,-apple-system,sans-serif}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Inter",system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+h1,h2,h3{font-family:var(--tight);letter-spacing:-.02em;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(44px,6.4vw,76px);font-weight:700}
+h2{font-size:clamp(32px,4vw,48px);font-weight:700}
+h3{font-size:20px;font-weight:600;line-height:1.2}
+p{margin:0}
+.lede{font-size:18px;color:var(--mut);max-width:34em}
+.band{padding-block:clamp(56px,8vw,112px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+svg.i{width:1em;height:1em;flex:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:999px;border:1px solid var(--line);background:var(--s2);color:var(--ink);font:600 16px var(--sans);text-decoration:none;cursor:pointer;transition:transform .15s,background .15s}
+.btn:hover{background:#26262b}
+.btn:active{transform:scale(.97)}
+.btn:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.btn.pri{background:var(--ink);color:#111113;border-color:var(--ink)}
+.btn.pri:hover{background:#fff}
+/* nav */
+.nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:24px;min-height:64px;padding-inline:max(5vw,16px);max-width:none}
+.logo{display:flex;align-items:center;gap:10px;font:700 19px var(--tight);text-decoration:none;letter-spacing:-.01em}
+.logo .mark{width:32px;height:32px;flex:none;border-radius:8px;box-shadow:0 0 0 1px #2a2a2f}
+.nav nav{display:flex;gap:22px;margin-left:auto;flex-wrap:wrap}
+.nav nav a{text-decoration:none;color:var(--mut);font-size:15px}
+.nav nav a:hover{color:var(--ink)}
+.nav .btn{min-height:40px;padding:0 16px;font-size:15px}
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(32px,5vw,72px);align-items:center;padding-top:clamp(40px,6vw,80px)}
+.hero .lede{margin:22px 0 28px}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.meta{color:var(--faint);font-size:14px;margin-top:14px}
+.stage{position:relative;display:grid;justify-items:center}
+.stage::before{content:"";position:absolute;inset:-6% -10%;background:radial-gradient(closest-side,rgba(140,203,166,.16),transparent);pointer-events:none}
+.readout{margin-top:36px;background:var(--s1);border:1px solid var(--line);border-radius:22px;padding:20px 22px}
+.ro-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ro-top div span{display:block;font-size:13px;color:var(--mut)}
+.ro-top div strong{font:600 clamp(26px,3vw,34px)/1.1 var(--tight)}
+#roLocked{color:var(--green)}
+.tl{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--s2);margin:18px 0 10px;gap:2px}
+.tl i{display:block;height:100%;min-width:3px;transition:flex-grow .1s linear}
+.tl .l{background:var(--green)}.tl .u{background:var(--amber)}.tl .b{background:var(--blue)}
+.ro-ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
+.hint{color:var(--mut);font-size:15px;min-height:3.1em}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut)}
+.key span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;background:var(--c)}
+/* phone */
+.phone{position:relative;width:min(300px,100%);aspect-ratio:300/620;border-radius:48px;background:#1b1b1e;padding:9px;box-shadow:0 0 0 1px #34343a,0 30px 60px -30px #000}
+.side{position:absolute;right:-5px;top:24%;width:5px;height:64px;border:0;padding:0;border-radius:0 3px 3px 0;background:#3a3a40;cursor:pointer}
+.side:hover{background:var(--green)}
+.screen{position:relative;height:100%;border-radius:40px;overflow:hidden;background:#111113;font-size:13px;container-type:inline-size}
+.island{position:absolute;top:10px;left:50%;translate:-50% 0;width:31%;height:24px;border-radius:14px;background:#000;z-index:5}
+.sbar{position:absolute;top:0;inset-inline:0;display:flex;justify-content:space-between;padding:12px 24px 0;font:600 13px var(--sans);z-index:4}
+.scr{position:absolute;inset:0;padding:52px 16px 18px;display:flex;flex-direction:column;gap:12px;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s}
+.phone[data-mode=home] .s-home,.phone[data-mode=armed] .s-armed,.phone[data-mode=locked] .s-locked,.phone[data-mode=unlocked] .s-unl,.phone[data-mode=summary] .s-sum{opacity:1;visibility:visible}
+.cap{font-size:10px;font-weight:600;letter-spacing:.06em;color:var(--mut)}
+.ptitle{font:700 22px/1.1 var(--tight);letter-spacing:-.02em}
+.card{background:#1a1a1d;border:1px solid #26262a;border-radius:18px;padding:12px}
+.ringrow{display:flex;align-items:center;gap:14px}
+.ring{width:72px;height:72px;flex:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #2c2c31;background:#1a1a1d;color:var(--ink);border-radius:999px;padding:5px 10px;font:500 12px var(--sans);cursor:pointer}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.chip[aria-pressed=true]{background:#2a2a2f;border-color:#8a8a93}
+.plock{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;border:0;border-radius:999px;background:var(--ink);color:#111113;font:700 16px var(--sans);cursor:pointer}
+.small{font-size:11px;color:var(--faint)}
+.big{font:600 52px/1 var(--tight);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;border-radius:999px;padding:5px 10px;font:600 12px var(--sans);background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.center{align-items:center;justify-content:center;text-align:center}
+.s-locked{padding:0;background:radial-gradient(120% 60% at 85% 10%,#5b5048,transparent 60%),radial-gradient(90% 50% at 0% 40%,#3d3a38,transparent 70%),linear-gradient(170deg,#2a2826,#121214 70%);cursor:pointer}
+.ls-date{margin-top:56px;text-align:center;font:600 15px var(--sans);color:#e6e1dc}
+.ls-time{text-align:center;font:300 76px/1 var(--tight);color:#f3eee9;letter-spacing:-.03em}
+.la{background:rgba(14,14,16,.88);border-radius:22px;padding:12px 14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.s-locked .la{position:absolute;left:10px;right:10px;bottom:34px}
+.la .ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--green);color:#111113;font-size:16px}
+.la .t{font-weight:600;font-size:14px;line-height:1.2;white-space:nowrap}
+.la .t small{display:flex;align-items:center;gap:5px;font-weight:500;font-size:11px;color:var(--mut)}
+.la .t small i{width:6px;height:6px;border-radius:50%;background:var(--c)}
+.la .n{font:600 28px var(--tight);color:var(--green);font-variant-numeric:tabular-nums}
+.la .bar{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:10px;color:var(--mut);white-space:nowrap}
+.la .bar b{flex:1;height:4px;border-radius:2px;background:#2b2b30;overflow:hidden}
+.la .bar b i{display:block;height:100%;width:0;background:var(--green);border-radius:2px}
+.la p{grid-column:1/-1;font-size:10px;color:var(--faint)}
+.homebar{position:absolute;bottom:8px;left:50%;translate:-50% 0;width:36%;height:4px;border-radius:2px;background:#e8e3de}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tiles div{background:#1a1a1d;border:1px solid #26262a;border-radius:14px;padding:10px}
+.tiles span{display:block;font-size:10px;color:var(--mut)}
+.tiles strong{font:600 18px var(--tight)}
+.ghost{border:1px solid #2c2c31;background:#1a1a1d;color:var(--ink);border-radius:999px;min-height:40px;font:600 14px var(--sans);cursor:pointer;width:100%}
+/* sections */
+.sec-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 64px;align-items:end;margin-bottom:44px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.step{background:var(--s1);border:1px solid var(--line);border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.step .vis{background:#111113;border:1px solid #232327;border-radius:18px;padding:16px;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.step p,.feat p,.priv p{color:var(--mut)}
+.split{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:clamp(32px,6vw,80px);align-items:center}
+.stsplit{align-items:stretch;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr)}
+.sess{background:var(--s1);border:1px solid var(--line);border-radius:24px;padding:24px}
+.sess .tl{height:44px;border-radius:10px;margin:44px 0 8px}
+.sess-wrap{position:relative}
+.flag{position:absolute;top:-34px;font-size:12px;color:var(--amber);white-space:nowrap;border-left:1px solid var(--amber);padding-left:6px;height:30px}
+.flag.r{border-left:0;border-right:1px solid var(--amber);padding:0 6px 0 0;text-align:right}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--faint)}
+.sums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+.sums div{border-top:1px solid var(--line);padding-top:12px}
+.sums strong{display:block;font:600 26px var(--tight)}
+.sums span{font-size:14px;color:var(--mut)}
+.full{background:var(--s1);border-block:1px solid var(--line)}
+.sounds{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:40px}
+.snd{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:18px;color:var(--ink);font:inherit;cursor:pointer;min-height:150px}
+.snd:hover{border-color:#44444b}
+.snd[aria-pressed=true]{border-color:var(--green);background:color-mix(in srgb,var(--green) 8%,var(--bg))}
+.snd strong{font:600 19px var(--tight)}
+.snd span{font-size:14px;color:var(--mut)}
+.wave{display:flex;gap:3px;align-items:end;height:26px;margin-bottom:auto}
+.wave i{width:4px;border-radius:2px;background:var(--faint);height:30%}
+.snd[aria-pressed=true] .wave i{background:var(--green);animation:wv 1.1s ease-in-out infinite alternate}
+@keyframes wv{to{height:100%}}
+.chart{background:var(--s1);border:1px solid var(--line);border-radius:24px;padding:24px}
+.ch-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.ch-top strong{display:block;font:600 clamp(36px,5vw,56px)/1 var(--tight);letter-spacing:-.03em}
+.ch-top span{color:var(--mut);font-size:14px}
+.up{background:color-mix(in srgb,var(--green) 16%,transparent);color:var(--green);border-radius:999px;padding:6px 12px;font-weight:600;font-size:14px;white-space:nowrap}
+.plot{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr);margin-top:26px}
+.yax{position:relative;height:220px;font-size:12px;color:var(--faint)}
+.yax span{position:absolute;right:8px;translate:0 50%}
+.bars{position:relative;height:220px;display:flex;align-items:flex-end;gap:3px;border-bottom:1px solid var(--line)}
+.bars i{flex:1;border-radius:3px 3px 0 0;background:var(--green);position:relative}
+.bars i.lo{background:color-mix(in srgb,var(--green) 38%,#1d1d21)}
+.bars .gl{position:absolute;left:0;right:0;border-top:1px dashed #55555c;pointer-events:none}
+.bars .gl.g0{border-top-style:solid;border-color:#222226}
+.best{position:absolute;bottom:100%;left:50%;translate:-50% -6px;font-size:12px;color:var(--ink);white-space:nowrap;font-style:normal}
+.xax{grid-column:2;display:flex;justify-content:space-between;font-size:12px;color:var(--faint);padding-top:6px}
+.statgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
+.statgrid div{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:16px}
+.statgrid span{font-size:14px;color:var(--mut)}
+.statgrid strong{display:block;font:600 26px var(--tight)}
+.subj{display:grid;gap:12px}
+.subj .row{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.5em;gap:12px;align-items:center;font-size:15px}
+.subj .row b{height:12px;border-radius:6px;background:var(--c)}
+.subj .row span:last-child{text-align:right;color:var(--mut)}
+.note{font-size:13px;color:var(--faint);margin-top:14px}
+.feats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.feat{background:var(--s1);border:1px solid var(--line);border-radius:24px;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:center}
+.feat .v{grid-row:1/3;grid-column:2}
+.heat{display:grid;grid-template-columns:repeat(10,12px);gap:3px}
+.heat i{width:12px;height:12px;border-radius:3px;background:var(--green)}
+.priv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:44px}
+.priv div{border-top:1px solid var(--line);padding-top:18px}
+.priv h3{margin-bottom:8px}
+.get{background:var(--green);color:#111113}
+.get .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:32px;align-items:end}
+.get p{font-size:18px;margin-top:14px;max-width:34em}
+.get .btn{border-color:#111113}
+.get .btn.pri{background:#111113;color:var(--ink)}
+.get .btn:not(.pri){background:transparent;color:#111113}
+.get .meta{color:#24402f}
+.faq details,.faq h2{max-width:820px}
+.faq details{border-bottom:1px solid var(--line)}
+.faq summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px;padding:20px 0;font:600 18px/1.3 var(--tight)}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";color:var(--mut);font-weight:400;font-size:24px;line-height:.9;transition:rotate .2s}
+.faq details[open] summary::after{rotate:45deg}
+.faq details p{color:var(--mut);padding-bottom:20px;max-width:44em}
+footer{border-top:1px solid var(--line);padding:40px max(5vw,16px);color:var(--mut);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:20px 40px;align-items:center;justify-content:space-between}
+footer nav{display:flex;flex-wrap:wrap;gap:20px}
+footer nav a{text-decoration:none}
+footer nav a:hover{color:var(--ink)}
+@media(max-width:900px){
+.hero,.split,.get .wrap{grid-template-columns:minmax(0,1fr)}
+.hero{text-align:left}
+.stage{order:2}
+.readout{order:3;margin-top:0}
+.htext{display:contents}
+.htext>div:first-child{order:1}
+.steps,.priv{grid-template-columns:minmax(0,1fr)}
+.sounds{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sec-head{grid-template-columns:minmax(0,1fr)}
+.nav nav a:not(.keep){display:none}
+}
+@media(max-width:700px){.feats{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){
+.feat{grid-template-columns:minmax(0,1fr)}.feat .v{grid-row:auto;grid-column:auto}
+.ro-top strong{font-size:24px}
+.sums strong{font-size:21px}
+.bars{gap:2px}
+.best{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="lk" viewBox="0 0 24 24"><path d="M7.5 10.5V7.5a4.5 4.5 0 0 1 9 0v3" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="4.5" y="10" width="15" height="11.5" rx="3" fill="currentColor"/></symbol>
+  <linearGradient id="markbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26262b"/><stop offset="1" stop-color="#111113"/></linearGradient>
+  <symbol id="mark" viewBox="0 0 100 100"><rect width="100" height="100" rx="22.4" fill="url(#markbg)"/><path d="M35 50V40a15 15 0 0 1 30 0V50" fill="none" stroke="#76767f" stroke-width="8" stroke-linecap="round"/><path d="M35 50V40a15 15 0 0 1 30 0V50" fill="none" stroke="#8ccba6" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="64 100"/><rect x="26" y="46" width="48" height="34" rx="9" fill="#ededef"/><circle cx="50" cy="60" r="4.2" fill="#111113"/><rect x="48" y="61" width="4" height="9" rx="2" fill="#111113"/></symbol>
+  <symbol id="ulk" viewBox="0 0 24 24"><path d="M7.5 10.5V7.5a4.5 4.5 0 0 1 8.7-1.6" fill="none" stroke="currentColor" stroke-width="2.6"/><rect x="4.5" y="10" width="15" height="11.5" rx="3" fill="currentColor"/></symbol>
+</svg>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="Locked In home"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>Locked In</a>
+    <nav aria-label="Sections">
+      <a href="#how">How it works</a>
+      <a href="#sounds">Sounds</a>
+      <a href="#stats">Stats</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq" class="keep">FAQ</a>
+    </nav>
+    <a class="btn pri" href="#get">Get it</a>
+  </div>
+</header>
+
+<main id="top">
+<section class="band">
+  <div class="wrap hero">
+    <div class="htext">
+      <div>
+        <h1>Lock your phone. Lock in.</h1>
+        <p class="lede">Locked In is a focus timer for iPhone that only runs while your phone is locked. Pick it up and the clock stops. Put it down and it picks back up.</p>
+        <div class="ctas">
+          <a class="btn pri" href="#get">Get Locked In</a>
+          <a class="btn" href="#how">How it works</a>
+        </div>
+        <p class="meta">Free for iPhone. No account, and your data stays on your phone.</p>
+      </div>
+      <div class="readout" aria-label="Try the demo">
+        <div class="ro-top">
+          <div><span>Locked in</span><strong id="roLocked" class="num">0:00</strong></div>
+          <div><span>Unlocks</span><strong id="roUnl" class="num">0</strong></div>
+          <div><span>Focus</span><strong id="roFocus" class="num">–</strong></div>
+        </div>
+        <div class="tl" id="roTl" aria-hidden="true"></div>
+        <div class="key"><span style="--c:var(--green)">Phone locked</span><span style="--c:var(--amber)">Picked up</span></div>
+        <div class="ro-ctl">
+          <button class="btn pri" id="act" type="button">Tap Lock In</button>
+          <button class="btn" id="end" type="button" hidden>End session</button>
+        </div>
+        <p class="hint" id="hint" aria-live="polite">Try it here. Pick a subject on the phone, then tap Lock In.</p>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="phone" id="phone" data-mode="home">
+        <button class="side" id="side" type="button" aria-label="Side button: lock or wake the phone"></button>
+        <div class="screen">
+          <div class="island"></div>
+          <div class="sbar" id="sbar"><span class="num clk">9:41</span><span>●●● 5G</span></div>
+
+          <div class="scr s-home">
+            <div>
+              <div class="cap" id="pDate">FRIDAY, DECEMBER 4</div>
+              <div class="ptitle">Ready to lock in?</div>
+            </div>
+            <div class="card ringrow">
+              <svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33" fill="none" stroke="#242428" stroke-width="9"/><circle id="ringArc" cx="40" cy="40" r="33" fill="none" stroke="var(--green)" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="58 100" transform="rotate(-90 40 40)"/><text x="40" y="45" text-anchor="middle" fill="#ededef" font-size="15" font-weight="600" font-family="Inter, system-ui, sans-serif" id="ringPct">58%</text></svg>
+              <div><div class="cap">TODAY</div><div style="font:600 26px var(--tight)" id="todayTxt">1h 10m</div><div class="small" id="todayGo">50m to go · goal 2h</div></div>
+            </div>
+            <div class="cap">STUDYING</div>
+            <div class="chips" id="subs"></div>
+            <div class="cap">SESSION LENGTH</div>
+            <div class="chips" id="lens"></div>
+            <button class="plock" id="pLock" type="button"><svg class="i"><use href="#lk"/></svg>Lock In</button>
+            <div class="small" id="pTarget">Target 50m. The timer only runs while your phone is locked.</div>
+          </div>
+
+          <div class="scr s-armed center">
+            <span class="pill subjPill" style="--c:#7f8bd6"></span>
+            <div class="big" style="color:var(--faint)">0:00</div>
+            <div class="ptitle" style="font-size:19px">Lock your phone to start</div>
+            <p class="small" style="font-size:12px;padding:0 8px">Press the side button. The timer runs while your phone is locked and pauses when you unlock.</p>
+          </div>
+
+          <div class="scr s-locked" id="lockScr" role="button" tabindex="-1" aria-label="Lock Screen. Tap to pick up the phone">
+            <div class="ls-date" id="lsDate">Friday, December 4</div>
+            <div class="ls-time num clk">9:41</div>
+            <div class="la">
+              <span class="ic"><svg class="i"><use href="#lk"/></svg></span>
+              <span class="t">Locked in<small class="subjDot"><i></i><em style="font-style:normal">Math</em></small></span>
+              <span class="n" id="laTime">0:00</span>
+              <span class="bar" id="laBar"><b><i id="laFill"></i></b><span id="laTarget">Target 50m</span></span>
+              <p>Timer runs while your phone is locked</p>
+            </div>
+            <div class="homebar"></div>
+          </div>
+
+          <div class="scr s-unl">
+            <span class="pill" style="--c:var(--amber)"><svg class="i"><use href="#ulk"/></svg>Unlocked · timer stopped</span>
+            <span class="pill subjPill" style="--c:#7f8bd6"></span>
+            <div class="big" id="unTime" style="color:var(--amber);margin-top:18px">0:00</div>
+            <div class="ptitle" style="font-size:19px">Lock your phone to keep going</div>
+            <div class="small" id="unInfo" style="font-size:12px">1 unlock this session</div>
+            <div style="margin-top:auto;display:grid;gap:8px">
+              <button class="ghost" id="pEnd" type="button">End session</button>
+            </div>
+          </div>
+
+          <div class="scr s-sum">
+            <div class="cap">SESSION SAVED</div>
+            <div class="ptitle" id="sumTitle">You've locked in for 0m.</div>
+            <div class="tiles">
+              <div><span>Locked in</span><strong class="num" id="sumLocked">0m</strong></div>
+              <div><span>Unlocks</span><strong class="num" id="sumUnl">0</strong></div>
+              <div><span>Focus</span><strong class="num" id="sumFocus">100%</strong></div>
+              <div><span>Subject</span><strong id="sumSub">Math</strong></div>
+            </div>
+            <div class="card"><div class="cap">TODAY</div><div style="font:600 20px var(--tight)" id="sumToday">1h 10m</div><div class="small">added to your daily goal</div></div>
+            <button class="plock" id="pDone" type="button" style="margin-top:auto">Done</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="how">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>Three steps. Your phone does the rest.</h2>
+      <p class="lede">No app blocking and no willpower meter. Locked In counts the one thing that matters: time your phone spent face down while you worked.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="vis">
+          <div class="chips"><span class="chip" style="--c:#7f8bd6" aria-pressed="true"><i></i>Math</span><span class="chip" style="--c:#c99a63"><i></i>Science</span><span class="chip" style="--c:#62a99b"><i></i>CS</span></div>
+          <div class="chips"><span class="chip">25m</span><span class="chip" aria-pressed="true">50m</span><span class="chip">1h 30m</span></div>
+        </div>
+        <h3>Pick a subject and a length</h3>
+        <p>Choose what you're studying and, if you like, a target. Each subject gets its own colour in your stats.</p>
+      </div>
+      <div class="step">
+        <div class="vis">
+          <div class="la" style="--c:#7f8bd6">
+            <span class="ic"><svg class="i"><use href="#lk"/></svg></span>
+            <span class="t">Locked in<small><i></i>Math</small></span>
+            <span class="n">23:14</span>
+            <span class="bar"><b><i style="width:46%"></i></b>Target 50m</span>
+          </div>
+        </div>
+        <h3>Tap Lock In, then lock your phone</h3>
+        <p>The timer runs only while the screen is locked. Watch it on the Lock Screen and in the Dynamic Island without unlocking.</p>
+      </div>
+      <div class="step">
+        <div class="vis center" style="align-items:center">
+          <span class="pill" style="--c:var(--amber);align-self:center"><svg class="i"><use href="#ulk"/></svg>Unlocked · timer stopped</span>
+          <div style="font:600 40px var(--tight);color:var(--amber)" class="num">23:14</div>
+        </div>
+        <h3>Unlock, and the clock stops</h3>
+        <p>Picking up your phone stops the timer instantly, in any app. Lock it again and you're back on the clock.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap split">
+    <div>
+      <h2>Every pick&#8209;up shows.</h2>
+      <p class="lede" style="margin-top:18px">Each session keeps a timeline of its locked stretches and every unlock, so you can see exactly when you reached for your phone. Breaks you take on purpose are marked separately and never count against your focus.</p>
+    </div>
+    <div class="sess">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><strong style="font:600 20px var(--tight)">History essay</strong><span style="color:var(--mut);font-size:14px" id="sessRange">7:10 to 8:42 PM</span></div>
+      <div class="sess-wrap"><div class="tl" id="sessTl"></div><div id="sessFlags"></div></div>
+      <div class="ends"><span>Start</span><span>End</span></div>
+      <div class="key" style="margin-top:14px"><span style="--c:var(--green)">Locked</span><span style="--c:var(--amber)">Unlocked</span><span style="--c:var(--blue)">Break</span></div>
+      <div class="sums" id="sessSums"></div>
+      <p class="note">Sample session.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band full" id="sounds">
+  <div class="wrap">
+    <div class="sec-head" style="margin-bottom:0">
+      <h2>Background noise that keeps you under.</h2>
+      <p class="lede">Pick a sound for the session. It's generated on the fly, loops without a seam, mixes with your own music, and keeps playing while the phone is locked. Tap one to listen.</p>
+    </div>
+    <div class="sounds" id="sndList"></div>
+  </div>
+</section>
+
+<section class="band" id="stats">
+  <div class="wrap">
+    <div class="sec-head">
+      <h2>See how much you really focused.</h2>
+      <p class="lede">Week, month and year charts, a subject breakdown, your streak, and plain-English insights like how you're doing against this point last month.</p>
+    </div>
+    <div class="split stsplit">
+      <div class="chart">
+        <div class="ch-top">
+          <div><span>Locked in, November 2026</span><strong class="num" id="chTotal">0h</strong></div>
+          <span class="up" id="chUp">↗ 32%</span>
+        </div>
+        <div class="plot">
+          <div class="yax" id="yax"></div>
+          <div class="bars" id="bars"></div>
+          <div class="xax"><span>1</span><span>8</span><span>15</span><span>22</span><span>30</span></div>
+        </div>
+        <div class="key" style="margin-top:14px"><span style="--c:var(--green)">Goal met</span><span style="--c:color-mix(in srgb,var(--green) 38%,#1d1d21)">Below goal</span><span style="--c:#55555c">2h goal</span></div>
+      </div>
+      <div class="chart" style="display:flex;flex-direction:column;gap:18px">
+        <div><span style="color:var(--mut);font-size:14px">By subject</span></div>
+        <div class="subj" id="subj"></div>
+        <p style="color:var(--mut);font-size:15px;margin-top:auto" id="insight"></p>
+      </div>
+    </div>
+    <div class="statgrid" id="statgrid"></div>
+    <p class="note">Sample data for one month.</p>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap feats">
+    <div class="feat">
+      <h3>Daily goal and streaks</h3>
+      <p>Set a goal, watch the ring fill, and keep the streak going day after day.</p>
+      <div class="v"><svg width="76" height="76" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33" fill="none" stroke="#242428" stroke-width="9"/><circle cx="40" cy="40" r="33" fill="none" stroke="var(--green)" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="100 100"/><text x="40" y="45" text-anchor="middle" fill="#ededef" font-size="15" font-weight="600" font-family="Inter, system-ui, sans-serif">12d</text></svg></div>
+    </div>
+    <div class="feat">
+      <h3>Breaks that don't cost you</h3>
+      <p>Pause for a real break and set a 5 to 30 minute reminder. Break time never counts against your focus.</p>
+      <div class="v"><span class="pill" style="--c:var(--blue)">On break · 10m</span></div>
+    </div>
+    <div class="feat">
+      <h3>Every session in one place</h3>
+      <p>A calendar heatmap of your history, and a timeline for each session.</p>
+      <div class="v heat" id="heat" aria-hidden="true"></div>
+    </div>
+    <div class="feat">
+      <h3>Works whatever app you open</h3>
+      <p>Unlock into Messages, Safari or anything else and the clock still stops. Your music keeps playing.</p>
+      <div class="v"><span class="pill" style="--c:var(--green)"><svg class="i"><use href="#lk"/></svg>Any app</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band full" id="privacy">
+  <div class="wrap">
+    <h2>Private by default.</h2>
+    <div class="priv">
+      <div><h3>No account</h3><p>Open the app and start. There's nothing to sign up for and nothing to log into.</p></div>
+      <div><h3>No servers</h3><p>Every session stays on your iPhone. Export it all to CSV whenever you want.</p></div>
+      <div><h3>Never records</h3><p>The background audio that keeps the timer alive is output only. Locked In never asks for your microphone.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band get" id="get">
+  <div class="wrap">
+    <div>
+      <h2>Lock in tonight.</h2>
+      <p>Locked In isn't on the App Store yet. It's free and open source, so you can build it in Xcode and run it on your own iPhone today.</p>
+    </div>
+    <div>
+      <div class="ctas">
+        <a class="btn pri" href="https://github.com/sainag7/lockedin">Get it on GitHub</a>
+        <a class="btn" href="#install">Install steps</a>
+      </div>
+      <p class="meta">iPhone with iOS 18 or later. Needs a Mac with Xcode.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="faq">
+  <div class="wrap faq">
+    <h2 style="margin-bottom:24px">Questions</h2>
+    <details><summary>Does it work if I unlock into another app?</summary><p>Yes. During a session Locked In hears every lock and unlock, whatever app is open, so the timer stops the moment you unlock and starts again the moment you lock.</p></details>
+    <details><summary>Does a quick Face ID glance count as unlocking?</summary><p>It does. A glance at the Lock Screen unlocks the phone, so the timer pauses until the phone locks again.</p></details>
+    <details><summary>Will it stop my music or podcast?</summary><p>No. Its audio mixes with whatever you're playing, and focus sounds play alongside your music.</p></details>
+    <details><summary>What about battery?</summary><p>Keeping the timer alive in the background costs a little battery. Sessions end on their own after 3 hours locked (you can change that) or an hour unlocked, so a forgotten session won't drain your phone.</p></details>
+    <details><summary>Do I need a passcode?</summary><p>For locks in any app, yes: iOS only reports locks and unlocks on a phone with a passcode. Without one, Locked In still counts locks you make from inside the app.</p></details>
+    <details><summary>Does it block apps?</summary><p>No. Locked In doesn't touch Screen Time or block anything. It just makes the time you leave your phone alone visible.</p></details>
+    <details id="install"><summary>How do I install it?</summary><p>Clone the project from GitHub, open LockedIn.xcodeproj in Xcode, connect your iPhone, pick it as the run destination and press Run. The first time, turn on Developer Mode and trust your developer certificate in Settings. With a free Apple account the app expires after 7 days; press Run again and your data stays.</p></details>
+    <details><summary>Is there an Android version?</summary><p>No, Locked In is iPhone only. It's built around the Lock Screen, Live Activities and the Dynamic Island.</p></details>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="logo" href="#top"><svg class="mark" aria-hidden="true"><use href="#mark"/></svg>Locked In</a>
+    <nav aria-label="Footer">
+      <a href="#how">How it works</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://github.com/sainag7/lockedin">GitHub</a>
+      <a href="https://github.com/sainag7/lockedin/issues">Report a bug</a>
+    </nav>
+    <span>© 2026 Locked In</span>
+  </div>
+</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SUBS=[["Math","#7f8bd6"],["Science","#c99a63"],["CS","#62a99b"],["History","#c47a8f"]];
+const LENS=[["Open",0],["25m",1500],["50m",3000],["1h 30m",5400]];
+const SPEED=30,GOAL=7200;
+const clock=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}`};
+const short=s=>{if(s<60)return `${Math.round(s)}s`;const h=Math.floor(s/3600),m=Math.round(s%3600/60);return h?(m?`${h}h ${m}m`:`${h}h`):`${m}m`};
+const st={mode:"home",locked:0,unl:0,unlocks:0,segs:[],sub:0,len:2,today:4200};
+
+/* dates and clocks */
+const now=new Date();
+const dLong=now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"});
+$("pDate").textContent=dLong.toUpperCase();$("lsDate").textContent=dLong;
+const setClock=()=>{const t=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}).replace(/\s?[AP]M/,"");document.querySelectorAll(".clk").forEach(e=>e.textContent=t)};
+setClock();
+
+/* chips */
+const drawChips=()=>{
+  $("subs").innerHTML=SUBS.map(([n,c],i)=>`<button type="button" class="chip" style="--c:${c}" data-s="${i}" aria-pressed="${i===st.sub}"><i></i>${n}</button>`).join("");
+  $("lens").innerHTML=LENS.map(([n],i)=>`<button type="button" class="chip" data-l="${i}" aria-pressed="${i===st.len}">${n}</button>`).join("");
+  const t=LENS[st.len][1];
+  $("pTarget").textContent=(t?`Target ${LENS[st.len][0]}. `:"No target. ")+"The timer only runs while your phone is locked.";
+  const [n,c]=SUBS[st.sub];
+  document.querySelectorAll(".subjPill").forEach(e=>{e.textContent=n;e.style.setProperty("--c",c)});
+  document.querySelector(".subjDot em").textContent=n;document.querySelector(".subjDot").style.setProperty("--c",c);
+  $("laBar").style.visibility=t?"visible":"hidden";$("laTarget").textContent=t?`Target ${LENS[st.len][0]}`:"";
+};
+$("subs").addEventListener("click",e=>{const b=e.target.closest("[data-s]");if(b){st.sub=+b.dataset.s;drawChips()}});
+$("lens").addEventListener("click",e=>{const b=e.target.closest("[data-l]");if(b){st.len=+b.dataset.l;drawChips()}});
+
+/* state machine */
+const HINTS={
+  home:"Try it here. Pick a subject on the phone, then tap Lock In.",
+  armed:"Now lock the phone, with the button below or the phone's side button.",
+  locked:"The clock runs only while the phone is locked. This demo runs 30 times faster than real time.",
+  unlocked:"You picked it up. The clock stopped and the unlock was counted. Lock it again to keep going.",
+  summary:"Session saved to your stats and added to today's goal."
+};
+const ACT={home:"Tap Lock In",armed:"Lock the phone",locked:"Pick up the phone",unlocked:"Lock it again",summary:"Start over"};
+const go=m=>{
+  if(m==="locked"||m==="unlocked"){if(m==="unlocked")st.unlocks++;st.segs.push({k:m==="locked"?"l":"u",s:0})}
+  if(m==="summary")st.today+=st.locked;
+  if(m==="home")Object.assign(st,{locked:0,unl:0,unlocks:0,segs:[]});
+  st.mode=m;$("phone").dataset.mode=m;render();
+};
+const next=()=>({home:"armed",armed:"locked",locked:"unlocked",unlocked:"locked",summary:"home"})[st.mode];
+$("act").addEventListener("click",()=>go(next()));
+$("end").addEventListener("click",()=>go("summary"));
+$("pEnd").addEventListener("click",()=>go("summary"));
+$("pLock").addEventListener("click",()=>go("armed"));
+$("pDone").addEventListener("click",()=>go("home"));
+$("lockScr").addEventListener("click",()=>{if(st.mode==="locked")go("unlocked")});
+$("side").addEventListener("click",()=>{if(st.mode==="armed"||st.mode==="unlocked")go("locked");else if(st.mode==="locked")go("unlocked")});
+
+const render=()=>{
+  const m=st.mode,tot=st.locked+st.unl,f=tot?Math.round(st.locked/tot*100)+"%":"–";
+  $("roLocked").textContent=clock(st.locked);$("roUnl").textContent=st.unlocks;$("roFocus").textContent=f;
+  $("roTl").innerHTML=st.segs.map(s=>`<i class="${s.k}" style="flex-grow:${Math.max(s.s,.01)}"></i>`).join("");
+  $("act").textContent=ACT[m];$("end").hidden=!(m==="locked"||m==="unlocked");
+  $("hint").textContent=HINTS[m];
+  $("laTime").textContent=clock(st.locked);
+  const t=LENS[st.len][1];$("laFill").style.width=t?Math.min(100,st.locked/t*100)+"%":"0";
+  $("unTime").textContent=clock(st.locked);$("unInfo").textContent=`${st.unlocks} unlock${st.unlocks===1?"":"s"} this session`;
+  $("sumTitle").textContent=`You've locked in for ${short(st.locked)}.`;
+  $("sumLocked").textContent=short(st.locked);$("sumUnl").textContent=st.unlocks;$("sumFocus").textContent=f;$("sumSub").textContent=SUBS[st.sub][0];
+  $("sumToday").textContent=short(st.today);
+  const p=Math.min(100,Math.round(st.today/GOAL*100));
+  $("ringArc").setAttribute("stroke-dasharray",`${p} 100`);$("ringPct").textContent=p+"%";
+  $("todayTxt").textContent=short(st.today);$("todayGo").textContent=st.today>=GOAL?"Goal met · goal 2h":`${short(GOAL-st.today)} to go · goal 2h`;
+};
+let last=performance.now(),tick=0;
+const loop=now=>{
+  const dt=Math.min(.5,(now-last)/1000)*SPEED;last=now;
+  if(st.mode==="locked"||st.mode==="unlocked"){
+    if(st.mode==="locked")st.locked+=dt;else st.unl+=dt;
+    st.segs[st.segs.length-1].s+=dt;
+    if((tick=(tick+1)%6)===0)render();
+  }
+  requestAnimationFrame(loop);
+};
+drawChips();render();requestAnimationFrame(loop);setInterval(setClock,15000);
+
+/* sample session timeline */
+const SESS=[["l",26],["u",2],["l",31],["b",10],["l",18],["u",1],["l",4]];
+const sTot=SESS.reduce((a,[,m])=>a+m,0),start=19*60+10;
+const hm=x=>{const h=Math.floor(x/60)%24,mm=String(x%60).padStart(2,"0");return `${(h%12)||12}:${mm}`};
+$("sessRange").textContent=`${hm(start)} to ${hm(start+sTot)} PM`;
+$("sessTl").innerHTML=SESS.map(([k,m])=>`<i class="${k}" style="flex-grow:${m}"></i>`).join("");
+let acc=0,flags="",uN=0;
+for(const [k,m] of SESS){if(k==="u"){uN++;const pct=acc/sTot*100,r=pct>60;flags+=`<span class="flag${r?" r":""}" style="${r?`right:${100-pct}%`:`left:${pct}%`}">Unlock ${hm(start+acc)}</span>`}acc+=m}
+$("sessFlags").innerHTML=flags;
+const sum=k=>SESS.filter(s=>s[0]===k).reduce((a,[,m])=>a+m,0);
+const L=sum("l"),U=sum("u"),B=sum("b");
+$("sessSums").innerHTML=[[short(L*60),"locked in"],[`${uN} unlocks`,`${U}m off the clock`],[Math.round(L/(L+U)*100)+"%",`focus, ${B}m break not counted`]].map(([a,b])=>`<div><strong class="num">${a}</strong><span>${b}</span></div>`).join("");
+
+/* sample month */
+let seed=20261104;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const days=Array.from({length:30},(_,i)=>{const r=rnd();if(i%7===5&&r<.6)return 0;return Math.round((.6+rnd()*4.2)*60)});
+const totM=days.reduce((a,b)=>a+b,0),best=Math.max(...days),bi=days.indexOf(best),met=days.filter(d=>d>=120).length,active=days.filter(d=>d>0).length;
+let streak=0;for(let i=days.length-1;i>=0&&days[i]>=120;i--)streak++;
+const maxY=360;
+$("chTotal").textContent=short(totM*60);
+$("yax").innerHTML=[0,2,4,6].map(h=>`<span style="bottom:${h*60/maxY*100}%">${h}h</span>`).join("");
+$("bars").innerHTML=[2,4,6].map(h=>`<span class="gl${h===2?"":" g0"}" style="bottom:${h*60/maxY*100}%"></span>`).join("")+days.map((d,i)=>`<i class="${d>=120?"":"lo"}" style="height:${d/maxY*100}%" title="Nov ${i+1}: ${short(d*60)}">${i===bi?`<em class="best">Best ${short(d*60)}</em>`:""}</i>`).join("");
+$("statgrid").innerHTML=[["Daily average",short(totM/30*60)],["Best day",short(best*60)],["Goal met",`${met} of 30 days`],["Sessions",String(Math.round(active*1.7))]].map(([a,b])=>`<div><span>${a}</span><strong class="num">${b}</strong></div>`).join("");
+const SH=[34,27,22,17];
+$("subj").innerHTML=SUBS.map(([n,c],i)=>`<div class="row"><span>${n}</span><b style="--c:${c};width:${SH[i]/SH[0]*100}%"></b><span class="num">${short(totM*SH[i]/100*60)}</span></div>`).join("");
+$("insight").textContent=`Up 32% from this point last month. Math took the most time, and you met your 2h goal on ${met} days.`;
+$("heat").innerHTML=Array.from({length:40},()=>{const r=rnd();return `<i style="opacity:${r<.18?.08:(.25+r*.75).toFixed(2)}"></i>`}).join("");
+
+document.querySelectorAll(`a[href="#install"]`).forEach(a=>a.addEventListener("click",()=>{$("install").open=true}));
+/* focus sounds, generated like the app's */
+const SND=[["Dark","Brown noise. Deep and soft, like a distant waterfall.","brown"],["Balanced","Pink noise. Even and easy to forget about.","pink"],["Bright","White noise. Crisp, masks chatter best.","white"],["Deep","A low rumble, like a plane cabin.","deep"],["Ocean","Slow swells that rise and fall.","ocean"]];
+$("sndList").innerHTML=SND.map(([n,d,k])=>`<button type="button" class="snd" data-k="${k}" aria-pressed="false"><span class="wave" aria-hidden="true">${[5,8,4,9,6,7].map((h,j)=>`<i style="animation-delay:-${j*.17}s;animation-duration:${.8+h/12}s"></i>`).join("")}</span><strong>${n}</strong><span>${d}</span></button>`).join("");
+let ctx=null,cur=null,curK="";
+const make=k=>{
+  const sr=ctx.sampleRate,n=sr*6,buf=ctx.createBuffer(1,n,sr),d=buf.getChannelData(0);
+  let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0,br=0;
+  for(let i=0;i<n;i++){const w=Math.random()*2-1;
+    if(k==="white")d[i]=w*.35;
+    else if(k==="pink"||k==="ocean"){b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;d[i]=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.09;b6=w*.115926}
+    else{br=(br+.02*w)/1.02;d[i]=br*3.2}}
+  const fade=sr*.5;for(let i=0;i<fade;i++){const a=i/fade;d[i]=d[i]*a+d[n-fade+i]*(1-a)}
+  const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;src.loopStart=0;src.loopEnd=(n-fade)/sr;
+  const g=ctx.createGain();g.gain.value=0;let node=src;
+  if(k==="deep"){const f=ctx.createBiquadFilter();f.type="lowpass";f.frequency.value=180;src.connect(f);node=f}
+  if(k==="ocean"){const f=ctx.createBiquadFilter();f.type="lowpass";f.frequency.value=900;src.connect(f);const sw=ctx.createGain();sw.gain.value=.55;const lfo=ctx.createOscillator();lfo.frequency.value=.09;const lg=ctx.createGain();lg.gain.value=.45;lfo.connect(lg).connect(sw.gain);lfo.start();f.connect(sw);node=sw}
+  node.connect(g).connect(ctx.destination);src.start();g.gain.setTargetAtTime(k==="deep"?.9:.5,ctx.currentTime,.3);
+  return {src,g};
+};
+const stop=()=>{if(cur){const c=cur;c.g.gain.setTargetAtTime(0,ctx.currentTime,.15);setTimeout(()=>c.src.stop(),600);cur=null;curK=""}document.querySelectorAll(".snd").forEach(b=>b.setAttribute("aria-pressed","false"))};
+$("sndList").addEventListener("click",e=>{
+  const b=e.target.closest(".snd");if(!b)return;const k=b.dataset.k,was=curK===k;stop();if(was)return;
+  try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();cur=make(k);curK=k;b.setAttribute("aria-pressed","true")}catch(err){b.querySelector("span:last-child").textContent="Sound can't play in this browser."}
+});
+}
+</script>
+</body>
+</html>
