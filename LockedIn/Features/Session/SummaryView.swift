@@ -113,32 +113,10 @@ struct SummaryView: View {
 
     private var timeline: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                SectionHeader(title: "Timeline")
-                HStack(spacing: 12) {
-                    legend(Palette.accent, "Locked")
-                    legend(Color.white.opacity(0.15), "Unlocked")
-                }
-            }
-            TimelineBar(
-                stretches: finished.stretches.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) },
-                start: finished.firstLockAt ?? finished.startedAt,
-                end: finished.endedAt
-            )
-            if finished.breakCount > 0 {
-                Label(DurationText.breaks(count: finished.breakCount, seconds: finished.breakSeconds), systemImage: "pause.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Palette.onBreak)
-            }
+            SectionHeader(title: "Timeline")
+            TimelineBar(timeline: finished.timeline)
         }
         .card()
-    }
-
-    private func legend(_ color: Color, _ label: String) -> some View {
-        HStack(spacing: 5) {
-            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 10, height: 10)
-            Text(label).font(.caption2).foregroundStyle(Palette.textTertiary)
-        }
     }
 
     private var buttons: some View {
