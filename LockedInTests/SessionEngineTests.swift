@@ -35,9 +35,10 @@ final class FakeNotifier: SessionNotifying {
     var nudges: [Date] = []
     var leftAppAlerts: [Bool] = []
     var breakReminder: Date?
+    var whileLockedCancels = 0
 
     func scheduleWhileLocked(_ plan: LockedNotificationPlan) { lockedPlans.append(plan) }
-    func cancelWhileLocked() {}
+    func cancelWhileLocked() { whileLockedCancels += 1 }
     func scheduleBreakNudge(at date: Date, lockAnywhere: Bool) { nudges.append(date) }
     func cancelBreakNudge() {}
     func notifyLeftApp(sessionStarted: Bool) { leftAppAlerts.append(sessionStarted) }
@@ -56,8 +57,11 @@ final class FakeArchive: SessionArchiving {
         return session.id
     }
 
+    /// Subjects that exist; any other id behaves like a deleted subject.
+    var subjects: [UUID: SubjectInfo] = [:]
+
     func savedLockedSeconds(in interval: DateInterval) -> TimeInterval { savedToday }
-    func subjectInfo(for id: UUID?) -> SubjectInfo? { nil }
+    func subjectInfo(for id: UUID?) -> SubjectInfo? { id.flatMap { subjects[$0] } }
 }
 
 final class FakeKeepAlive: BackgroundKeepingAlive {
@@ -381,6 +385,7 @@ struct SessionEngineTests {
         let harness = Harness()
         let engine = harness.makeEngine()
         let subject = UUID()
+        harness.archive.subjects[subject] = SubjectInfo(id: subject, name: "Math", emoji: "📐", colorHex: "7F8BD6")
         engine.start(subjectID: subject, targetSeconds: 25 * minute, at: t0)
         lockStretch(engine, from: t0 + 10, to: t0 + 30 * minute)
         engine.end(at: t0 + 31 * minute)
@@ -743,18 +748,125 @@ struct SessionEngineTests {
         #expect(harness.notifier.breakReminder == nil)
     }
 
-    @Test func cantPauseWhileLockedOrMidCheck() {
+    // MARK: Pause from the Lock Screen
+
+    @Test func pausingWhileLockedKeepsTheTimeSoFar() {
         let harness = Harness()
         let engine = harness.makeEngine()
         engine.start(subjectID: nil, targetSeconds: nil, at: t0)
-        #expect(engine.canPause)
-
         engine.appDidEnterBackground(at: t0, lockLikeTransition: true)
-        #expect(!engine.canPause)
         engine.lockConfirmed(verified: true, lockedAt: t0)
-        engine.pause(at: t0 + 20)
-        #expect(engine.session?.isOnBreak == false)
-        #expect(engine.session?.isLocked == true)
+        #expect(engine.canPause, "The Lock Screen offers Pause while locked")
+
+        engine.pause(at: t0 + 20 * minute)
+        #expect(engine.session?.isOnBreak == true)
+        #expect(engine.session?.bankedSeconds == 20 * minute)
+        #expect(engine.session?.unlockCount == 0, "Pausing isn't an unlock")
+        #expect(harness.notifier.whileLockedCancels == 1, "Target and goal alerts are cancelled")
+        #expect(harness.live.states.last?.phase == .onBreak)
+        #expect(harness.live.states.last?.banked == 20 * minute)
+        #expect(!harness.keepAlive.isRunning)
+
+        // The unlock that follows doesn't credit anything more.
+        #expect(!engine.deviceUnlocked(at: t0 + 25 * minute))
+        #expect(engine.session?.bankedSeconds == 20 * minute)
+
+        // Resume with the phone still locked, then the timer runs again from then.
+        engine.resume(at: t0 + 30 * minute)
+        #expect(engine.session?.state == .paused(.unlocked))
+        #expect(engine.deviceLocked(estimatedAt: t0 + 30 * minute, now: t0 + 30 * minute))
+        engine.end(at: t0 + 40 * minute)
+        let saved = harness.archive.archived.first
+        #expect(saved?.lockedSeconds == 30 * minute)
+        #expect(saved?.breakSeconds == 10 * minute)
+    }
+
+    @Test func pausingDuringALockCheckCountsALockLikeExit() {
+        let harness = Harness()
+        let engine = harness.makeEngine()
+        engine.start(subjectID: nil, targetSeconds: nil, at: t0)
+        engine.appDidEnterBackground(at: t0 + minute, lockLikeTransition: true)
+        #expect(engine.canPause, "Pause works while the lock is still being confirmed")
+
+        engine.pause(at: t0 + 3 * minute)
+        #expect(engine.session?.isOnBreak == true)
+        #expect(engine.session?.pendingCheck == nil)
+        #expect(engine.session?.bankedSeconds == 2 * minute)
+
+        // The detector's check finishing late changes nothing.
+        #expect(engine.lockConfirmed(verified: true, lockedAt: t0 + minute) == nil)
+        #expect(engine.lockCheckExpired(lockSignalExpected: true) == .noCheckPending)
+        #expect(engine.session?.isOnBreak == true)
+    }
+
+    @Test func pausingAfterLeavingTheAppCountsNothing() {
+        let harness = Harness()
+        let engine = harness.makeEngine()
+        engine.start(subjectID: nil, targetSeconds: nil, at: t0)
+        engine.appDidEnterBackground(at: t0 + minute, lockLikeTransition: false)
+
+        engine.pause(at: t0 + 3 * minute)
+        #expect(engine.session?.isOnBreak == true)
+        #expect(engine.session?.bankedSeconds == 0)
+        engine.resume(at: t0 + 4 * minute)
+        #expect(engine.session?.state == .armed)
+    }
+
+    @Test func pausingPastTheAutoEndLimitEndsAtTheLimit() {
+        let harness = Harness()
+        harness.config.autoEndAfter = 3 * hour
+        let engine = harness.makeEngine()
+        engine.start(subjectID: nil, targetSeconds: nil, at: t0)
+        engine.appDidEnterBackground(at: t0, lockLikeTransition: true)
+        engine.lockConfirmed(verified: true, lockedAt: t0)
+
+        engine.pause(at: t0 + 4 * hour)
+        #expect(engine.session == nil)
+        #expect(harness.archive.archived.first?.reason == .lockLimit)
+        #expect(harness.archive.archived.first?.lockedSeconds == 3 * hour)
+    }
+
+    @Test func pausingAfterARestartDropsTheUnprovableStretch() {
+        let harness = Harness()
+        let engine = harness.makeEngine()
+        engine.start(subjectID: nil, targetSeconds: nil, at: t0)
+        lockStretch(engine, from: t0, to: t0 + 10 * minute)
+        engine.appDidEnterBackground(at: t0 + 11 * minute, lockLikeTransition: true)
+        engine.lockConfirmed(verified: true, lockedAt: t0 + 11 * minute)
+        harness.bootTime = t0 + hour
+
+        engine.pause(at: t0 + 2 * hour)
+        #expect(engine.session == nil)
+        #expect(harness.archive.archived.first?.reason == .deviceRestarted)
+        #expect(harness.archive.archived.first?.lockedSeconds == 10 * minute)
+    }
+
+    @Test func doubleTapsOnPauseAndEndAreHarmless() {
+        let harness = Harness()
+        let engine = harness.makeEngine()
+        engine.start(subjectID: nil, targetSeconds: nil, at: t0)
+        lockStretch(engine, from: t0, to: t0 + 10 * minute)
+
+        engine.pause(at: t0 + 11 * minute)
+        engine.pause(at: t0 + 12 * minute)
+        #expect(engine.session?.breakSince == t0 + 11 * minute, "A second Pause doesn't restart the break")
+        #expect(!engine.canPause)
+
+        engine.end(at: t0 + 13 * minute)
+        engine.end(at: t0 + 14 * minute)
+        #expect(harness.archive.archived.count == 1)
+        engine.pause(at: t0 + 15 * minute)
+        engine.resume(at: t0 + 16 * minute)
+        #expect(engine.session == nil)
+    }
+
+    @Test func aDeletedSubjectStartsAsAnything() {
+        let harness = Harness()
+        let engine = harness.makeEngine()
+        engine.start(subjectID: UUID(), targetSeconds: nil, at: t0)
+        #expect(engine.session != nil)
+        #expect(engine.session?.subjectID == nil)
+        #expect(engine.subject == nil)
     }
 
     @Test func sessionsSavedBeforePausingExistedStillLoad() throws {
