@@ -196,6 +196,8 @@ final class SessionEngine {
     @ObservationIgnored private let dayInterval: (Date) -> DateInterval
     @ObservationIgnored private let bootTime: () -> Date?
     @ObservationIgnored var log: (String) -> Void = { _ in }
+    /// Called when a session starts or ends, so the Control Center button can refresh.
+    @ObservationIgnored var onSessionStartOrEnd: () -> Void = {}
 
     init(
         store: ActiveSessionStoring,
@@ -224,15 +226,19 @@ final class SessionEngine {
 
     func start(subjectID: UUID?, targetSeconds: TimeInterval?, at now: Date = .now) {
         guard session == nil else { return }
-        let new = ActiveSession(startedAt: now, subjectID: subjectID, targetSeconds: targetSeconds)
+        // A subject deleted since it was last picked (Control Center and Siri start with the last
+        // one) becomes "Anything" rather than an id that points nowhere.
+        let info = archive.subjectInfo(for: subjectID)
+        let new = ActiveSession(startedAt: now, subjectID: info?.id, targetSeconds: targetSeconds)
         session = new
-        subject = archive.subjectInfo(for: subjectID)
+        subject = info
         summary = nil
         lastCredit = nil
         persist()
         notifier.cancelSessionNotifications()
         syncKeepAlive()
         pushLiveActivity(new)
+        onSessionStartOrEnd()
         log("Session started" + (targetSeconds.map { " with a \(DurationText.short($0)) target" } ?? ""))
     }
 
@@ -250,23 +256,50 @@ final class SessionEngine {
         subject = nil
         persist()
         keepAlive.stop()
+        onSessionStartOrEnd()
         log("Session cancelled")
     }
 
     // MARK: Pause
 
-    /// A session can be paused while it's waiting for the first lock or unlocked.
+    /// A session can be paused whenever it isn't already: waiting for the first lock, unlocked, or
+    /// locked (from the Lock Screen button), including while a lock check is still running.
     var canPause: Bool {
-        guard let s = session, s.pendingCheck == nil else { return false }
-        switch s.state {
-        case .armed, .paused: return true
-        case .locked, .onBreak: return false
-        }
+        guard let s = session else { return false }
+        return !s.isOnBreak
     }
 
-    /// Pauses the session. Locking the phone won't count until `resume`.
+    /// Pauses the session. Locking the phone won't count until `resume`. Pausing while locked
+    /// (from the Lock Screen) keeps the locked time up to now.
     func pause(at now: Date = .now) {
         guard canPause, var s = session else { return }
+        if let check = s.pendingCheck {
+            // Paused from the Lock Screen before the lock was confirmed. A lock-like exit counts as a
+            // lock up to now, the same as unlocking would.
+            s.pendingCheck = nil
+            if check.lockLikeTransition {
+                s.state = .locked(since: check.backgroundedAt, verified: false)
+            }
+        }
+        if case .locked(let since, let verified) = s.state {
+            let cfg = config()
+            if let limit = cfg.autoEndAfter, now.timeIntervalSince(since) > limit {
+                session = s
+                endAtLockLimit(since: since, verified: verified, limit: limit)
+                return
+            }
+            if let boot = bootTime(), boot > since.addingTimeInterval(30) {
+                log("Phone restarted while locked; dropping the unverifiable stretch")
+                s.state = .paused(.unlocked)
+                session = s
+                finish(reason: .deviceRestarted, at: since)
+                return
+            }
+            if now > since {
+                s.stretches.append(LockStretch(start: since, end: now, verified: verified))
+            }
+            notifier.cancelWhileLocked()
+        }
         s.state = .onBreak(since: now)
         s.idleSince = nil
         session = s
@@ -628,6 +661,7 @@ final class SessionEngine {
         subject = nil
         persist()
         keepAlive.stop()
+        onSessionStartOrEnd()
         log("Session ended (\(reason.rawValue)): \(DurationText.clock(finished.lockedSeconds)) locked in" + (keep ? "" : ", too short to save"))
 
         // An untouched session that timed out isn't worth a summary.
@@ -669,7 +703,8 @@ final class SessionEngine {
                 lockedSince: since,
                 stopsAt: stopDate(lockedSince: since),
                 unlockCount: s.unlockCount,
-                tracksAnyApp: tracksLocksAnywhere
+                tracksAnyApp: tracksLocksAnywhere,
+                sound: config().sound
             )
         }
         if let breakSince = s.breakSince {
@@ -680,7 +715,8 @@ final class SessionEngine {
                 stopsAt: nil,
                 unlockCount: s.unlockCount,
                 tracksAnyApp: false,
-                breakSince: breakSince
+                breakSince: breakSince,
+                sound: config().sound
             )
         }
         return .init(
@@ -689,7 +725,8 @@ final class SessionEngine {
             lockedSince: nil,
             stopsAt: nil,
             unlockCount: s.unlockCount,
-            tracksAnyApp: tracksLocksAnywhere
+            tracksAnyApp: tracksLocksAnywhere,
+            sound: config().sound
         )
     }
 

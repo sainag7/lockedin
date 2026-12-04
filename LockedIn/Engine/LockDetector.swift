@@ -162,6 +162,37 @@ final class LockDetector: NSObject {
         engine.appDidBecomeActive(at: .now)
     }
 
+    // MARK: Actions from outside the app
+
+    /// A session was started or resumed from Control Center, the Lock Screen or Siri while
+    /// LockedIn wasn't on screen. If the phone is already locked, the timer should start now rather
+    /// than wait for a lock signal that already came and went.
+    func checkForLockAfterOutsideAction(_ what: String) {
+        guard UIApplication.shared.applicationState != .active else { return }
+        let startedAt = Date.now
+        if !UIApplication.shared.isProtectedDataAvailable {
+            if engine.deviceLocked(estimatedAt: startedAt) {
+                log.add(.verdict, "\(what) on a locked phone: timer running")
+            }
+            return
+        }
+        // The data goes ~10 s after a lock, so a phone locked just before this looks unlocked for
+        // a few more seconds. Watch a little longer than that.
+        Task { [weak self] in
+            for _ in 0..<15 {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, let s = self.engine.session, !s.isLocked, !s.isOnBreak, s.pendingCheck == nil,
+                      UIApplication.shared.applicationState != .active else { return }
+                if !UIApplication.shared.isProtectedDataAvailable {
+                    if self.engine.deviceLocked(estimatedAt: startedAt) {
+                        self.log.add(.verdict, "\(what) on a locked phone: timer running")
+                    }
+                    return
+                }
+            }
+        }
+    }
+
     // MARK: Protected data
 
     /// Posted the moment the phone locks.
@@ -229,9 +260,13 @@ final class LockDetector: NSObject {
         guard isChecking else { return }
         let now = Date.now
         let delay = backgroundedAt.map { now.timeIntervalSince($0) } ?? 0
-        let since = engine.lockConfirmed(verified: true, lockedAt: lockedAt)
+        guard let since = engine.lockConfirmed(verified: true, lockedAt: lockedAt) else {
+            // The check was settled another way, e.g. Pause tapped on the Lock Screen.
+            endCheck()
+            return
+        }
         var offset: TimeInterval = 0
-        if let since, let start = backgroundedAt { offset = since.timeIntervalSince(start) }
+        if let start = backgroundedAt { offset = since.timeIntervalSince(start) }
         let counting = offset < 0.5 ? "counting from when it backgrounded" : "counting from \(String(format: "%.0f", offset))s after it backgrounded"
         log.add(.verdict, "Locked: confirmed by the \(source) \(String(format: "%.1f", delay))s after backgrounding, \(counting)")
         endCheck()
