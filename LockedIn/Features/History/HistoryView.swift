@@ -261,7 +261,7 @@ struct SessionRow: View {
 
     private var detail: String {
         let times = "\(session.startedAt.formatted(date: .omitted, time: .shortened)) – \(session.endedAt.formatted(date: .omitted, time: .shortened))"
-        let unlocks = session.unlockCount == 1 ? "1 unlock" : "\(session.unlockCount) unlocks"
-        return "\(times) · \(unlocks)"
+        let phone = session.timeline.phoneSeconds
+        return phone >= 60 ? "\(times) · \(DurationText.short(phone)) on phone" : "\(times) · no phone time"
     }
 }
