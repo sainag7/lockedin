@@ -1,16 +1,21 @@
 import Foundation
 import SwiftData
+import WidgetKit
 
 /// Creates the app's long-lived objects and wires them together.
 final class AppModel {
+    /// The one instance. Intents run from Control Center or the Lock Screen reach the app through it,
+    /// sometimes before any view exists.
+    static let shared = AppModel()
+
     let container: ModelContainer
     let settings: AppSettings
     let diagnostics: DiagnosticsLog
     let notifications: NotificationScheduler
     let engine: SessionEngine
-    private let detector: LockDetector
+    let detector: LockDetector
 
-    init() {
+    private init() {
         do {
             container = try ModelContainer(for: Subject.self, StudySession.self, LockSegment.self)
         } catch {
@@ -34,6 +39,20 @@ final class AppModel {
             bootTime: BootTime.current
         )
         engine.log = { diagnostics.add(.session, $0) }
+        engine.onSessionStartOrEnd = { [weak engine] in
+            SharedSessionFlag.isRunning = engine?.session != nil
+            ControlCenter.shared.reloadControls(ofKind: ControlKind.lockIn)
+            // Ending a Live Activity takes iOS a few seconds, and the button reads its state from it.
+            Task {
+                for delay in [1, 4] {
+                    try? await Task.sleep(for: .seconds(delay))
+                    ControlCenter.shared.reloadControls(ofKind: ControlKind.lockIn)
+                }
+            }
+        }
+        // The flag outlives the app (the keychain survives a reinstall), so set it from the truth.
+        SharedSessionFlag.isRunning = engine.session != nil
+        ControlCenter.shared.reloadControls(ofKind: ControlKind.lockIn)
         // A launch mid-session means the previous run was stopped (by iOS, a crash, or Xcode).
         diagnostics.add(.lifecycle, engine.session == nil ? "App launched" : "App launched mid-session (the last run was stopped)")
 

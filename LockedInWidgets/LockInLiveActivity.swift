@@ -1,4 +1,5 @@
 @preconcurrency import ActivityKit
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -22,7 +23,7 @@ struct LockInLiveActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     SessionTimerText(state: state, isStale: context.isStale)
-                        .font(.system(size: 26, weight: .semibold, design: .rounded))
+                        .font(.system(size: 26, weight: .semibold))
                         .foregroundStyle(look.tint)
                         .frame(maxWidth: 120, alignment: .trailing)
                         .padding(.trailing, 6)
@@ -36,6 +37,7 @@ struct LockInLiveActivity: Widget {
                             .font(.caption)
                             .foregroundStyle(.white.opacity(0.65))
                             .lineLimit(1)
+                        SessionButtons(state: state, isStale: context.isStale)
                     }
                     .padding(.horizontal, 6)
                 }
@@ -44,7 +46,7 @@ struct LockInLiveActivity: Widget {
                     .foregroundStyle(look.tint)
             } compactTrailing: {
                 SessionTimerText(state: state, isStale: context.isStale)
-                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(look.tint)
                     .frame(maxWidth: 64)
             } minimal: {
@@ -86,7 +88,7 @@ private struct LockScreenView: View {
                 Spacer(minLength: 8)
 
                 SessionTimerText(state: state, isStale: isStale)
-                    .font(.system(size: 36, weight: .semibold, design: .rounded))
+                    .font(.system(size: 36, weight: .semibold))
                     .foregroundStyle(look.tint)
                     .frame(maxWidth: 160, alignment: .trailing)
                     .layoutPriority(1)
@@ -100,6 +102,8 @@ private struct LockScreenView: View {
                 .font(.caption2)
                 .foregroundStyle(.white.opacity(0.55))
                 .lineLimit(1)
+
+            SessionButtons(state: state, isStale: isStale)
         }
         .padding(16)
     }
@@ -112,6 +116,45 @@ private struct LockScreenView: View {
 }
 
 // MARK: - Pieces
+
+/// Change the sound, pause or end the session without opening LockedIn. Each button runs an intent
+/// inside the app (see `LockInIntents.swift`).
+private struct SessionButtons: View {
+    let state: LockInActivityAttributes.ContentState
+    let isStale: Bool
+
+    var body: some View {
+        if state.phase != .ended && !isStale {
+            HStack(spacing: 8) {
+                let sound = state.sound ?? .none
+                Button(intent: NextFocusSoundIntent()) {
+                    pill(sound.isSilent ? "No sound" : sound.name, icon: sound.symbol, tint: .white)
+                }
+                .accessibilityLabel("Sound: \(sound.name). Switch to \(sound.next.name)")
+
+                // Pause works in every phase, including while locked (it keeps the time so far).
+                if state.phase == .onBreak {
+                    Button(intent: TogglePauseIntent()) { pill("Resume", icon: "play.fill", tint: Palette.onBreak) }
+                } else {
+                    Button(intent: TogglePauseIntent()) { pill("Pause", icon: "pause.fill", tint: .white) }
+                }
+
+                Button(intent: EndLockInIntent()) { pill("End", icon: "stop.fill", tint: Palette.danger) }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func pill(_ title: String, icon: String, tint: Color) -> some View {
+        Label(title, systemImage: icon)
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .foregroundStyle(tint)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 34)
+            .background(tint.opacity(0.16), in: Capsule())
+    }
+}
 
 /// Counts up on its own while locked (no app updates needed); shows a fixed value otherwise.
 ///
@@ -221,7 +264,7 @@ private enum StatusLine {
         case .paused:
             return state.tracksAnyApp == true ? "Lock your phone to keep going" : "Open LockedIn and lock your phone to keep going"
         case .onBreak:
-            return "\(DurationText.short(state.banked)) locked in · Resume in LockedIn"
+            return "\(DurationText.short(state.banked)) locked in so far"
         case .ended:
             return "Nice work. Session saved."
         }

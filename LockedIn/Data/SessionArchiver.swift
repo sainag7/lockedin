@@ -23,6 +23,7 @@ final class SessionArchiver: SessionArchiving {
         context.insert(session)
         session.breakCount = finished.breakCount
         session.breakSeconds = finished.breakSeconds
+        session.breaks = finished.breaks
         session.subject = subject(with: finished.subjectID)
         session.segments = finished.stretches.map {
             LockSegment(start: $0.start, end: $0.end, verified: $0.verified)

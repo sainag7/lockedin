@@ -7,8 +7,10 @@ struct OnboardingView: View {
     @Environment(NotificationScheduler.self) private var notifications
     @Environment(SessionEngine.self) private var engine
     @Environment(\.modelContext) private var context
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var step = 0
+    @State private var markProgress = 0.0
     @State private var goalMinutes = 120
     @State private var chosen: [String] = []
     @State private var custom: [String] = []
@@ -120,14 +122,20 @@ struct OnboardingView: View {
                 Circle()
                     .fill(RadialGradient(colors: [Palette.accent.opacity(0.35), .clear], center: .center, startRadius: 10, endRadius: 150))
                     .frame(width: 300, height: 300)
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 96, weight: .semibold))
-                    .foregroundStyle(Palette.accent)
-                    .symbolEffect(.bounce, options: .nonRepeating)
+                BrandMark(progress: markProgress)
+                    .frame(width: 180, height: 180)
+            }
+            .onAppear {
+                // The shackle fills like a session's progress, then rests where the app icon shows it.
+                if reduceMotion {
+                    markProgress = 0.64
+                } else {
+                    withAnimation(.easeOut(duration: 1.4).delay(0.2)) { markProgress = 0.64 }
+                }
             }
             VStack(spacing: 12) {
                 Text("LockedIn")
-                    .font(.system(size: 44, weight: .heavy, design: .rounded))
+                    .font(.system(size: 44, weight: .heavy))
                 Text("Put your phone down.\nWatch your focus add up.")
                     .font(.title3)
                     .foregroundStyle(Palette.textSecondary)
@@ -166,7 +174,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 28) {
             title("Set a daily goal", subtitle: "How long do you want to lock in each day? Hitting it builds your streak. You can change it anytime.")
             Text(DurationText.short(TimeInterval(goalMinutes * 60)))
-                .font(.system(size: 64, weight: .bold, design: .rounded))
+                .font(.system(size: 64, weight: .bold))
                 .foregroundStyle(Palette.accent)
                 .contentTransition(.numericText())
                 .frame(maxWidth: .infinity)
@@ -272,7 +280,6 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(text)
                 .font(.largeTitle.weight(.bold))
-                .fontDesign(.rounded)
             Text(subtitle)
                 .font(.body)
                 .foregroundStyle(Palette.textSecondary)

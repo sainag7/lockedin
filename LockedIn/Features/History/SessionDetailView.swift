@@ -8,6 +8,7 @@ struct SessionDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \Subject.sortOrder) private var subjects: [Subject]
     @State private var confirmDelete = false
+    @State private var editingTimes = false
 
     var body: some View {
         List {
@@ -18,18 +19,15 @@ struct SessionDetailView: View {
                         .textCase(.uppercase)
                         .foregroundStyle(Palette.textSecondary)
                     Text(DurationText.clock(session.lockedSeconds))
-                        .font(.system(size: 52, weight: .bold, design: .rounded))
+                        .font(.system(size: 52, weight: .bold))
                         .monospacedDigit()
-                    TimelineBar(
-                        stretches: session.orderedSegments.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) },
-                        start: session.firstLockAt ?? session.startedAt,
-                        end: session.endedAt
-                    )
+                    TimelineBar(timeline: session.timeline)
                 }
                 .padding(.vertical, 8)
             }
 
             Section("Details") {
+                LabeledContent("On phone", value: DurationText.short(session.timeline.phoneSeconds))
                 LabeledContent("Focus", value: session.focus.map { "\(Int(($0 * 100).rounded()))%" } ?? "–")
                 LabeledContent("Unlocks", value: "\(session.unlockCount)")
                 LabeledContent("Longest stretch", value: DurationText.short(session.longestStretch))
@@ -46,6 +44,11 @@ struct SessionDetailView: View {
                     "Time",
                     value: "\(session.startedAt.formatted(date: .omitted, time: .shortened)) – \(session.endedAt.formatted(date: .omitted, time: .shortened))"
                 )
+                if let edited = session.editedAt {
+                    Label("Times edited \(edited.formatted(.relative(presentation: .named)))", systemImage: "pencil")
+                        .font(.footnote)
+                        .foregroundStyle(Palette.textSecondary)
+                }
                 if let why = session.endReason.explanation {
                     Text(why)
                         .font(.footnote)
@@ -75,6 +78,14 @@ struct SessionDetailView: View {
         .background(Palette.background.ignoresSafeArea())
         .navigationTitle("Session")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Edit Times") { editingTimes = true }
+            }
+        }
+        .sheet(isPresented: $editingTimes) {
+            EditSessionView(session: session)
+        }
         .onDisappear { try? context.save() }
         .alert("Delete this session?", isPresented: $confirmDelete) {
             Button("Cancel", role: .cancel) {}

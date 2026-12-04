@@ -32,6 +32,8 @@ private struct IdleHomeView: View {
     @Environment(AppSettings.self) private var settings
     @Query(filter: #Predicate<Subject> { !$0.isArchived }, sort: \Subject.sortOrder) private var subjects: [Subject]
     @Query private var sessions: [StudySession]
+    /// Every subject, archived ones too, so old time keeps its color.
+    @Query private var allSubjects: [Subject]
 
     @State private var subjectID: UUID?
     @State private var targetMinutes = 0
@@ -46,16 +48,17 @@ private struct IdleHomeView: View {
     var body: some View {
         let data = StudyData(sessions: sessions, active: nil, calendar: settings.statsCalendar)
         let streak = data.streaks(goal: settings.dailyGoal)
+        let infos = Dictionary(allSubjects.map { ($0.id, $0.info) }, uniquingKeysWith: { first, _ in first })
 
         ScrollView {
             VStack(spacing: 24) {
                 header(streak: streak.current)
-                TodayCard(seconds: data.todaySeconds, goal: settings.dailyGoal)
+                TodayCard(seconds: data.todaySeconds, goal: settings.dailyGoal, slices: data.subjectSlices(onDay: data.today, subjects: infos))
                 subjectPicker
                 targetPicker
                 lockInButton
                 Button(action: showStats) {
-                    WeekCard(data: data, goal: settings.dailyGoal)
+                    WeekCard(data: data, goal: settings.dailyGoal, subjects: infos)
                 }
                 .buttonStyle(.plain)
             }
@@ -86,7 +89,6 @@ private struct IdleHomeView: View {
                     .foregroundStyle(Palette.textSecondary)
                 Text("Ready to lock in?")
                     .font(.title.weight(.bold))
-                    .fontDesign(.rounded)
             }
             Spacer(minLength: 8)
             StreakBadge(days: streak)
@@ -109,12 +111,14 @@ private struct IdleHomeView: View {
             SectionHeader(title: "Studying")
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    Chip(title: "Anything", isSelected: subjectID == nil) { subjectID = nil }
+                    Chip(title: "Anything", isSelected: subjectID == nil, dot: Palette.noSubject) { subjectID = nil }
                     ForEach(subjects) { subject in
+                        let color = Palette.subjectColor(subject.colorHex)
                         Chip(
                             title: subject.label,
                             isSelected: subjectID == subject.id,
-                            tint: Palette.subjectColor(subject.colorHex)
+                            tint: color,
+                            dot: subject.emoji.isEmpty ? color : nil
                         ) { subjectID = subject.id }
                     }
                     Button {
@@ -164,7 +168,7 @@ private struct IdleHomeView: View {
     private var lockInButton: some View {
         VStack(spacing: 10) {
             Button(action: start) {
-                Label("Lock In", systemImage: "lock.fill")
+                Label(lockInTitle, systemImage: "lock.fill")
             }
             .buttonStyle(PrimaryButtonStyle())
 
@@ -176,6 +180,11 @@ private struct IdleHomeView: View {
                 .multilineTextAlignment(.center)
         }
         .padding(.top, 4)
+    }
+
+    private var lockInTitle: String {
+        guard let subjectID, let subject = subjects.first(where: { $0.id == subjectID }) else { return "Lock In" }
+        return "Lock In · \(subject.name)"
     }
 
     // MARK: Actions
@@ -201,16 +210,16 @@ private struct IdleHomeView: View {
 private struct TodayCard: View {
     let seconds: TimeInterval
     let goal: TimeInterval
+    let slices: [SubjectSlice]
 
     var body: some View {
         let progress = goal > 0 ? seconds / goal : 0
         HStack(spacing: 20) {
             ZStack {
-                ProgressRing(progress: progress, lineWidth: 14)
+                SubjectRing(slices: slices, goal: goal, lineWidth: 14)
                 VStack(spacing: 0) {
                     Text("\(Int((min(progress, 9.99) * 100).rounded()))%")
                         .font(.title2.weight(.bold))
-                        .fontDesign(.rounded)
                         .monospacedDigit()
                     Text("of goal")
                         .font(.caption2)
@@ -225,31 +234,100 @@ private struct TodayCard: View {
                     .tracking(1.2)
                     .foregroundStyle(Palette.textSecondary)
                 Text(DurationText.short(seconds))
-                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .font(.system(size: 40, weight: .bold))
+                    .tracking(-0.8)
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                Text(seconds >= goal
-                     ? "Daily goal hit ✓"
-                     : "\(DurationText.short(goal - seconds)) to go · goal \(DurationText.short(goal))")
-                    .font(.subheadline.weight(seconds >= goal ? .semibold : .regular))
-                    .foregroundStyle(seconds >= goal ? Palette.accent : Palette.textSecondary)
+                if slices.isEmpty || seconds >= goal {
+                    Text(seconds >= goal
+                         ? "Daily goal hit ✓"
+                         : "\(DurationText.short(goal - seconds)) to go · goal \(DurationText.short(goal))")
+                        .font(.subheadline.weight(seconds >= goal ? .semibold : .regular))
+                        .foregroundStyle(seconds >= goal ? Palette.accent : Palette.textSecondary)
+                }
+                ForEach(slices.prefix(seconds >= goal ? 2 : 3)) { slice in
+                    HStack(spacing: 7) {
+                        Circle().fill(slice.color).frame(width: 8, height: 8)
+                        Text(slice.name)
+                            .lineLimit(1)
+                        Spacer(minLength: 6)
+                        Text(DurationText.short(slice.seconds))
+                            .monospacedDigit()
+                            .foregroundStyle(Palette.textSecondary)
+                    }
+                    .font(.subheadline.weight(.medium))
+                }
             }
             Spacer(minLength: 0)
         }
         .card(padding: 20)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Today: \(DurationText.spoken(seconds)) locked in of a \(DurationText.spoken(goal)) goal")
+        .accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        var text = "Today: \(DurationText.spoken(seconds)) locked in of a \(DurationText.spoken(goal)) goal"
+        for slice in slices {
+            text += ". \(slice.name), \(DurationText.spoken(slice.seconds))"
+        }
+        return text
+    }
+}
+
+/// The goal ring with today's time split into subject-colored arcs.
+private struct SubjectRing: View {
+    let slices: [SubjectSlice]
+    let goal: TimeInterval
+    var lineWidth: CGFloat = 14
+
+    var body: some View {
+        let total = slices.reduce(0) { $0 + $1.seconds }
+        // Past the goal the arcs share the full ring instead of wrapping around.
+        let scale = max(goal, total)
+        ZStack {
+            Circle()
+                .stroke(Palette.track, lineWidth: lineWidth)
+            ForEach(Array(arcs(scale: scale).enumerated()), id: \.offset) { _, arc in
+                Circle()
+                    .trim(from: arc.from, to: arc.to)
+                    .stroke(arc.color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
+                    .rotationEffect(.degrees(-90))
+            }
+        }
+        .animation(.spring(duration: 0.9), value: total)
+    }
+
+    private func arcs(scale: TimeInterval) -> [(from: CGFloat, to: CGFloat, color: Color)] {
+        guard scale > 0 else { return [] }
+        // A small gap between arcs, but never more than the arc itself.
+        let gap: CGFloat = slices.count > 1 ? 0.006 : 0
+        var start: CGFloat = 0
+        return slices.map { slice in
+            let length = CGFloat(slice.seconds / scale)
+            defer { start += length }
+            let end = start + max(length - gap, min(length, 0.004))
+            return (start, end, slice.color)
+        }
     }
 }
 
 private struct WeekCard: View {
     let data: StudyData
     let goal: TimeInterval
+    let subjects: [UUID: SubjectInfo]
+
+    private struct Piece: Identifiable {
+        let id: String
+        let date: Date
+        let minutes: Double
+        let color: Color
+    }
 
     var body: some View {
         let stats = PeriodStats(data: data, range: .week, offset: 0, goal: goal, subjects: [:])
         let peak = max(stats.buckets.map(\.minutes).max() ?? 0, goal / 60, 1)
+        let pieces = pieces(stats.buckets, peak: peak)
 
         VStack(alignment: .leading, spacing: 14) {
             HStack {
@@ -258,13 +336,13 @@ private struct WeekCard: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(Palette.textTertiary)
             }
-            Chart(stats.buckets) { bucket in
+            Chart(pieces) { piece in
                 BarMark(
-                    x: .value("Day", bucket.date, unit: .day),
-                    y: .value("Minutes", bucket.seconds > 0 ? bucket.minutes : peak * 0.03)
+                    x: .value("Day", piece.date, unit: .day),
+                    y: .value("Minutes", piece.minutes)
                 )
-                .foregroundStyle(barColor(bucket))
-                .cornerRadius(5)
+                .foregroundStyle(piece.color)
+                .cornerRadius(4)
             }
             .chartYScale(domain: 0...peak)
             .chartYAxis(.hidden)
@@ -280,9 +358,16 @@ private struct WeekCard: View {
         .accessibilityLabel("This week: \(DurationText.spoken(stats.total)) locked in. Opens stats.")
     }
 
-    private func barColor(_ bucket: ChartBucket) -> Color {
-        if bucket.seconds == 0 { return Color.white.opacity(0.1) }
-        return bucket.seconds >= goal ? Palette.accent : Palette.accent.opacity(0.45)
+    /// One bar segment per subject per day, so the bars stack by subject color.
+    private func pieces(_ buckets: [ChartBucket], peak: Double) -> [Piece] {
+        buckets.flatMap { bucket -> [Piece] in
+            guard bucket.seconds > 0 else {
+                return [Piece(id: "\(bucket.date)-empty", date: bucket.date, minutes: peak * 0.03, color: Palette.track)]
+            }
+            return data.subjectSlices(onDay: bucket.date, subjects: subjects).map { slice in
+                Piece(id: "\(bucket.date)-\(slice.id)", date: bucket.date, minutes: slice.seconds / 60, color: slice.color)
+            }
+        }
     }
 }
 

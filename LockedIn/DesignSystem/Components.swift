@@ -43,12 +43,11 @@ struct ProgressRing: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(Color.white.opacity(0.07), lineWidth: lineWidth)
+                .stroke(Palette.track, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: min(max(progress, 0), 1))
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .shadow(color: tint.opacity(0.45), radius: 10)
         }
         .animation(.spring(duration: 0.9), value: progress)
     }
@@ -57,29 +56,27 @@ struct ProgressRing: View {
 // MARK: - Buttons
 
 struct PrimaryButtonStyle: ButtonStyle {
-    var tint: Color = Palette.accent
+    var tint: Color = Palette.primary
+    var foreground: Color = Palette.onPrimary
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.title3.weight(.bold))
-            .fontDesign(.rounded)
-            .foregroundStyle(Palette.onAccent)
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(foreground)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            .background(tint, in: Capsule())
-            .shadow(color: tint.opacity(configuration.isPressed ? 0.15 : 0.4), radius: 18, y: 6)
+            .background(tint.opacity(configuration.isPressed ? 0.85 : 1), in: Capsule())
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .animation(.spring(duration: 0.25), value: configuration.isPressed)
     }
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
-    var tint: Color = .white
+    var tint: Color = Palette.textPrimary
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.headline)
-            .fontDesign(.rounded)
             .foregroundStyle(tint)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
@@ -95,19 +92,26 @@ struct SecondaryButtonStyle: ButtonStyle {
 struct Chip: View {
     let title: String
     var isSelected: Bool
-    var tint: Color = Palette.accent
+    var tint: Color = Palette.primary
+    /// A subject color shown as a dot before the title.
+    var dot: Color?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(isSelected ? .white : Palette.textSecondary)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 9)
-                .background(isSelected ? tint.opacity(0.18) : Palette.surface, in: Capsule())
-                .overlay(Capsule().stroke(isSelected ? tint : Palette.stroke, lineWidth: isSelected ? 1.5 : 1))
-                .contentShape(Capsule())
+            HStack(spacing: 7) {
+                if let dot {
+                    Circle().fill(dot).frame(width: 8, height: 8)
+                }
+                Text(title)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isSelected ? Palette.textPrimary : Palette.textSecondary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(isSelected ? tint.opacity(0.16) : Palette.surface, in: Capsule())
+            .overlay(Capsule().stroke(isSelected ? tint : Palette.stroke, lineWidth: isSelected ? 1.5 : 1))
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -135,9 +139,8 @@ struct StatTile: View {
 
             Text(value)
                 .font(.title3.weight(.bold))
-                .fontDesign(.rounded)
                 .monospacedDigit()
-                .foregroundStyle(.white)
+                .foregroundStyle(Palette.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
@@ -156,7 +159,6 @@ struct StreakBadge: View {
             Image(systemName: "flame.fill")
                 .foregroundStyle(days > 0 ? Palette.streak : Palette.textTertiary)
             Text("\(days)")
-                .fontDesign(.rounded)
                 .monospacedDigit()
         }
         .font(.subheadline.weight(.bold))
@@ -170,48 +172,159 @@ struct StreakBadge: View {
 
 // MARK: - Timeline bar
 
-/// A session drawn as a bar: lime where the phone was locked, dark where it was unlocked.
+/// A session drawn as a bar, start to end: green while locked in, amber while on the phone, blue on
+/// a break. Each piece is labelled with its length when there's room, and the totals sit underneath.
 struct TimelineBar: View {
-    let stretches: [DateInterval]
-    let start: Date
-    let end: Date
-    var tint: Color = Palette.accent
+    let timeline: SessionTimeline
+    /// Off for small previews in lists: a thinner bar with no labels, times or totals.
+    var showsDetails = true
 
     var body: some View {
-        VStack(spacing: 6) {
-            GeometryReader { proxy in
-                let width = proxy.size.width
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.08))
-                    ForEach(Array(stretches.enumerated()), id: \.offset) { _, stretch in
-                        let x = width * fraction(stretch.start)
-                        let w = max(3, width * (fraction(stretch.end) - fraction(stretch.start)))
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(tint)
-                            .frame(width: w)
-                            .offset(x: x)
-                    }
+        VStack(alignment: .leading, spacing: 8) {
+            bar
+            if showsDetails {
+                calloutRow
+                HStack {
+                    Text(timeline.start.formatted(date: .omitted, time: .shortened))
+                    Spacer()
+                    Text(timeline.end.formatted(date: .omitted, time: .shortened))
                 }
-                .clipShape(Capsule())
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(Palette.textTertiary)
+                totals
             }
-            .frame(height: 14)
-
-            HStack {
-                Text(start.formatted(date: .omitted, time: .shortened))
-                Spacer()
-                Text(end.formatted(date: .omitted, time: .shortened))
-            }
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(Palette.textTertiary)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Timeline with \(stretches.count) locked stretches")
+        .accessibilityLabel("Session timeline")
+        .accessibilityValue(spokenTotals)
+    }
+
+    private var bar: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: corner, style: .continuous).fill(Palette.track)
+                ForEach(Array(timeline.pieces.enumerated()), id: \.offset) { _, piece in
+                    let x = width * fraction(piece.start)
+                    // A hairline gap between pieces keeps neighbours apart.
+                    let w = max(2, width * (fraction(piece.end) - fraction(piece.start)) - 1.5)
+                    ZStack {
+                        Rectangle().fill(Self.color(piece.kind))
+                        if showsDetails && fitsInside(piece, width: w) {
+                            ViewThatFits(in: .horizontal) {
+                                Text(DurationText.short(piece.duration))
+                                    .font(.caption2.weight(.bold))
+                                    .monospacedDigit()
+                                    .foregroundStyle(Palette.onAccent)
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 3)
+                                Color.clear
+                            }
+                        }
+                    }
+                    .frame(width: w)
+                    .offset(x: x)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+        }
+        .frame(height: showsDetails ? 30 : 8)
+    }
+
+    private var corner: CGFloat { showsDetails ? 8 : 4 }
+
+    // Pieces too narrow for their length get it written just under the bar instead, in their colour.
+
+    private static let charWidth: CGFloat = 6.5
+
+    private func labelWidth(_ piece: SessionTimeline.Piece) -> CGFloat {
+        CGFloat(DurationText.short(piece.duration).count) * Self.charWidth + 6
+    }
+
+    private func pieceWidth(_ piece: SessionTimeline.Piece, in width: CGFloat) -> CGFloat {
+        max(2, width * (fraction(piece.end) - fraction(piece.start)) - 1.5)
+    }
+
+    private func fitsInside(_ piece: SessionTimeline.Piece, width: CGFloat) -> Bool {
+        width >= labelWidth(piece)
+    }
+
+    /// Labels for pieces of a minute or more that don't fit inside the bar, spaced so none overlap.
+    private func callouts(width: CGFloat) -> [(piece: SessionTimeline.Piece, x: CGFloat)] {
+        var result: [(SessionTimeline.Piece, CGFloat)] = []
+        var lastEnd: CGFloat = -.infinity
+        for piece in timeline.pieces where piece.duration >= 60 && !fitsInside(piece, width: pieceWidth(piece, in: width)) {
+            let label = labelWidth(piece)
+            let center = width * (fraction(piece.start) + fraction(piece.end)) / 2
+            let x = min(max(center - label / 2, 0), max(0, width - label))
+            guard x >= lastEnd + 4 else { continue }
+            result.append((piece, x))
+            lastEnd = x + label
+        }
+        return result
+    }
+
+    private var calloutRow: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(callouts(width: proxy.size.width).enumerated()), id: \.offset) { _, item in
+                    Text(DurationText.short(item.piece.duration))
+                        .font(.caption2.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Self.color(item.piece.kind))
+                        .fixedSize()
+                        .frame(width: labelWidth(item.piece))
+                        .offset(x: item.x)
+                }
+            }
+        }
+        .frame(height: 13)
+        .padding(.top, -3)
+    }
+
+    private var totals: some View {
+        HStack(spacing: 14) {
+            total(.locked, "Locked in", timeline.lockedSeconds)
+            total(.phone, "On phone", timeline.phoneSeconds)
+            if timeline.breakSeconds >= 1 {
+                total(.onBreak, "Break", timeline.breakSeconds)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func total(_ kind: SessionTimeline.Kind, _ title: String, _ seconds: TimeInterval) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                RoundedRectangle(cornerRadius: 2).fill(Self.color(kind)).frame(width: 9, height: 9)
+                Text(title)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Palette.textSecondary)
+            }
+            Text(DurationText.short(seconds))
+                .font(.subheadline.weight(.bold))
+                .monospacedDigit()
+        }
+    }
+
+    private var spokenTotals: String {
+        var parts = ["Locked in \(DurationText.spoken(timeline.lockedSeconds))", "on your phone \(DurationText.spoken(timeline.phoneSeconds))"]
+        if timeline.breakSeconds >= 1 { parts.append("on a break \(DurationText.spoken(timeline.breakSeconds))") }
+        return parts.joined(separator: ", ")
+    }
+
+    static func color(_ kind: SessionTimeline.Kind) -> Color {
+        switch kind {
+        case .locked: Palette.accent
+        case .phone: Palette.paused
+        case .onBreak: Palette.onBreak
+        }
     }
 
     private func fraction(_ date: Date) -> CGFloat {
-        let total = end.timeIntervalSince(start)
+        let total = timeline.duration
         guard total > 0 else { return 0 }
-        return CGFloat(min(max(date.timeIntervalSince(start) / total, 0), 1))
+        return CGFloat(min(max(date.timeIntervalSince(timeline.start) / total, 0), 1))
     }
 }
 

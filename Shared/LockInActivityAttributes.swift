@@ -29,6 +29,8 @@ nonisolated struct LockInActivityAttributes: ActivityAttributes {
         var tracksAnyApp: Bool?
         /// When the pause started, while `phase == .onBreak`.
         var breakSince: Date?
+        /// The focus sound playing, so the Lock Screen can show it and offer the next one.
+        var sound: BackgroundSound?
 
         /// When the timer would have started had it never paused. Handing this to
         /// `Text(timerInterval:)` lets the Lock Screen count up without the app running.

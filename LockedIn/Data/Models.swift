@@ -43,6 +43,10 @@ final class StudySession {
     var breakCount: Int = 0
     /// Break time after the first lock, which is left out of focus.
     var breakSeconds: Double = 0
+    /// When each break happened, as JSON (`breaks`). Nil for sessions saved before this was kept.
+    var breaksData: Data?
+    /// Set when the times were changed by hand.
+    var editedAt: Date?
     var subject: Subject?
 
     @Relationship(deleteRule: .cascade, inverse: \LockSegment.session)
@@ -69,6 +73,22 @@ final class StudySession {
     }
 
     var endReason: EndReason { EndReason(rawValue: endReasonRaw) ?? .manual }
+
+    var breaks: [DateInterval] {
+        get { breaksData.flatMap { try? JSONDecoder().decode([DateInterval].self, from: $0) } ?? [] }
+        set { breaksData = newValue.isEmpty ? nil : try? JSONEncoder().encode(newValue) }
+    }
+
+    /// Locked, phone and break time laid out in order, for the timeline and totals.
+    var timeline: SessionTimeline {
+        SessionTimeline(
+            start: firstLockAt ?? startedAt,
+            end: endedAt,
+            locked: orderedSegments.map { DateInterval(start: $0.start, end: max($0.start, $0.end)) },
+            breaks: breaks,
+            untrackedBreakSeconds: breaksData == nil ? breakSeconds : 0
+        )
+    }
     var orderedSegments: [LockSegment] { segments.sorted { $0.start < $1.start } }
     var firstLockAt: Date? { segments.map(\.start).min() }
     var longestStretch: TimeInterval { segments.map(\.duration).max() ?? 0 }

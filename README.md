@@ -1,3 +1,5 @@
+<img src="docs/brand/icon.png" width="96" alt="Locked In app icon">
+
 # LockedIn
 
 **Lock your phone, lock in.** LockedIn is a focus timer for iPhone that only runs while your phone is locked. Unlock it and the timer stops. Lock it again and the timer picks back up. Every session is saved, so you can see how much you really focused: daily totals, streaks, and trends.

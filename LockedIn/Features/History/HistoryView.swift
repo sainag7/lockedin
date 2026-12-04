@@ -102,7 +102,6 @@ private struct MonthHeader: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(month.formatted(.dateTime.month(.wide).year()))
                     .font(.title3.weight(.bold))
-                    .fontDesign(.rounded)
                 Text("\(DurationText.short(total)) locked in")
                     .font(.caption)
                     .foregroundStyle(Palette.textSecondary)
@@ -255,7 +254,6 @@ struct SessionRow: View {
             Spacer()
             Text(DurationText.short(session.lockedSeconds))
                 .font(.headline)
-                .fontDesign(.rounded)
                 .monospacedDigit()
         }
         .padding(.vertical, 2)
@@ -263,7 +261,7 @@ struct SessionRow: View {
 
     private var detail: String {
         let times = "\(session.startedAt.formatted(date: .omitted, time: .shortened)) – \(session.endedAt.formatted(date: .omitted, time: .shortened))"
-        let unlocks = session.unlockCount == 1 ? "1 unlock" : "\(session.unlockCount) unlocks"
-        return "\(times) · \(unlocks)"
+        let phone = session.timeline.phoneSeconds
+        return phone >= 60 ? "\(times) · \(DurationText.short(phone)) on phone" : "\(times) · no phone time"
     }
 }
